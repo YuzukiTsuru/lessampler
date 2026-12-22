@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import cmath
 import math
 import shutil
 import subprocess
@@ -228,8 +229,92 @@ def f0_metrics(
     return result
 
 
+def spectrum_db(samples: array, start: int, size: int) -> list[float]:
+    """Hann-windowed log power in 24 bands from 100 Hz up, relative to the frame's mean."""
+    values = [
+        complex(samples[start + i] * (0.5 - 0.5 * math.cos(2.0 * math.pi * i / size)))
+        for i in range(size)
+    ]
+
+    def fft(data: list[complex]) -> list[complex]:
+        count = len(data)
+        if count == 1:
+            return data
+        even = fft(data[0::2])
+        odd = fft(data[1::2])
+        half = count // 2
+        turned = [cmath.exp(-2j * math.pi * k / count) * odd[k] for k in range(half)]
+        return [even[k] + turned[k] for k in range(half)] + [even[k] - turned[k] for k in range(half)]
+
+    power = [abs(value) ** 2 for value in fft(values)[: size // 2]]
+    first = 3
+    edges = [first * (size / 2 / first) ** (band / 24) for band in range(25)]
+    bands = []
+    for low, high in zip(edges, edges[1:]):
+        begin = int(low)
+        end = max(begin + 1, int(high))
+        bands.append(10.0 * math.log10(sum(power[begin:end]) / (end - begin) + 1e-9))
+    mean = sum(bands) / len(bands)
+    return [band - mean for band in bands]
+
+
+def join_metrics(notes: list[TimedNote], samples: array, sample_rate: int) -> dict[str, object]:
+    """Level and timbre continuity where one note directly follows another.
+
+    dip_db and bump_db are how far the level falls below or rises above the
+    line between the levels on both sides. spectral_jump_db is the largest
+    change of the band spectrum between frames 12 ms apart. Medians over all
+    joins, plus the worst dip and bump.
+    """
+    window = max(1, int(0.015 * sample_rate))
+    hop = max(1, int(0.003 * sample_rate))
+    size = 1024
+    dips: list[float] = []
+    bumps: list[float] = []
+    jumps: list[float] = []
+    for previous, note in zip(notes, notes[1:]):
+        if note.start_ms > previous.end_ms + 1e-4:
+            continue
+        # The fades lie before the note start, inside the preutterance.
+        begin = int((note.start_ms - 160.0) * sample_rate / 1000.0)
+        end = int((note.start_ms + 60.0) * sample_rate / 1000.0)
+        if begin < 0 or end + size >= len(samples):
+            continue
+        levels = [
+            20.0 * math.log10(rms(samples, start, start + window) + 1e-6) for start in range(begin, end - window, hop)
+        ]
+        side = 6
+        left = sum(levels[:side]) / side
+        right = sum(levels[-side:]) / side
+        offsets = [
+            level - (left + (right - left) * index / (len(levels) - 1)) for index, level in enumerate(levels)
+        ]
+        dips.append(max(0.0, -min(offsets)))
+        bumps.append(max(0.0, max(offsets)))
+        spectra = [spectrum_db(samples, start, size) for start in range(begin, end - size // 2, hop * 2)]
+        jumps.append(
+            max(
+                math.sqrt(sum((a - b) ** 2 for a, b in zip(first, second)) / len(first))
+                for first, second in zip(spectra, spectra[2:])
+            )
+        )
+
+    def median(values: list[float]) -> float | None:
+        return sorted(values)[len(values) // 2] if values else None
+
+    return {
+        "count": len(dips),
+        "dip_db": median(dips),
+        "bump_db": median(bumps),
+        "worst_dip_db": max(dips, default=None),
+        "worst_bump_db": max(bumps, default=None),
+        "spectral_jump_db": median(jumps),
+    }
+
+
 def seam_metrics(ust: Path, samples: array, sample_rate: int) -> dict[str, object]:
-    starts = [note.start_ms for note in sung_notes(ust)]
+    notes = sung_notes(ust)
+    starts = [note.start_ms for note in notes]
 
     window = max(1, int(0.002 * sample_rate))
     side_near = max(1, int(0.010 * sample_rate))
@@ -270,6 +355,7 @@ def seam_metrics(ust: Path, samples: array, sample_rate: int) -> dict[str, objec
         "evaluated": evaluated,
         "median": ratios[len(ratios) // 2] if ratios else 0.0,
         "longest_silence_ms": longest * 1000.0 / sample_rate,
+        "joins": join_metrics(notes, samples, sample_rate),
     }
 
 

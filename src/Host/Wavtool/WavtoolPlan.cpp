@@ -113,6 +113,14 @@ namespace lessampler {
             }
         }
 
+        if (const auto *join = table.get("join")) {
+            const auto value = join->value<std::string>();
+            if (!value || (*value != "classic" && *value != "smooth")) {
+                throw parameter_error("wavtool plan field 'join' must be \"classic\" or \"smooth\"");
+            }
+            plan.smooth_joins = *value == "smooth";
+        }
+
         const auto *notes = table["notes"].as_array();
         if (notes == nullptr) {
             throw parameter_error("wavtool plan is missing the [[notes]] array");
@@ -138,6 +146,13 @@ namespace lessampler {
                     throw parameter_error("wavtool plan note field 'envelope' must be a string");
                 }
                 entry.envelope = Envelope::Parse(*text);
+            }
+            if (const auto *connected = note->get("connected")) {
+                const auto value = connected->value<bool>();
+                if (!connected->is_boolean() || !value) {
+                    throw parameter_error("wavtool plan note field 'connected' must be a boolean");
+                }
+                entry.connected = *value;
             }
             plan.notes.push_back(std::move(entry));
         }
@@ -181,10 +196,14 @@ namespace lessampler {
         output.sample_rate = sample_rate;
         output.channels = channels;
 
-        for (const auto &note: plan.notes) {
-            const auto position = static_cast<std::int64_t>(
-                    std::llround(note.position_ms * static_cast<double>(sample_rate) / 1000.0));
-            Mixer::AppendAt(output, MixSegment{note.input, note.skip_ms, note.length_ms, note.envelope}, position);
+        if (plan.smooth_joins) {
+            Mixer::AppendJoined(output, plan.notes);
+        } else {
+            for (const auto &note: plan.notes) {
+                const auto position = static_cast<std::int64_t>(
+                        std::llround(note.position_ms * static_cast<double>(sample_rate) / 1000.0));
+                Mixer::AppendAt(output, MixSegment{note.input, note.skip_ms, note.length_ms, note.envelope}, position);
+            }
         }
 
         MasterChain::Process(output.samples, output.sample_rate, output.channels,

@@ -16,19 +16,22 @@ class PlanNote:
     length_ms: float
     skip_ms: float = 0.0
     envelope: str = DEFAULT_ENVELOPE
+    # Sung directly after the previous note, so the wavtool may join them.
+    connected: bool = False
 
 
 def toml_quote(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def format_plan(notes: list[PlanNote], output: Path, sample_rate: int, master: str) -> str:
+def format_plan(notes: list[PlanNote], output: Path, sample_rate: int, master: str, join: str = "classic") -> str:
     lines = [
         f"output = {toml_quote(str(output))}",
         f"sample_rate = {sample_rate}",
         "channels = 1",
         "peak_normalize = 0.99",
         f"master = {toml_quote(master)}",
+        f"join = {toml_quote(join)}",
         "",
     ]
     for note in notes:
@@ -40,7 +43,9 @@ def format_plan(notes: list[PlanNote], output: Path, sample_rate: int, master: s
                 f"skip_ms = {note.skip_ms:.6f}",
                 f"length_ms = {note.length_ms:.6f}",
                 f"envelope = {toml_quote(note.envelope)}",
-                "",
             ]
         )
+        if note.connected:
+            lines.append("connected = true")
+        lines.append("")
     return "\n".join(lines)

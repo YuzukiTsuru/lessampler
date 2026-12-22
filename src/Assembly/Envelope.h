@@ -44,6 +44,17 @@ namespace lessampler {
      */
         [[nodiscard]] std::vector<double> GainCurve(std::size_t sample_count, int sample_rate) const;
 
+        /*
+         * The same envelope without its attack or release: the level at the end
+         * of the attack (v2) or the start of the release (v3) is held to the
+         * edge. Used where a crossfade with the neighbouring note replaces them.
+         */
+        [[nodiscard]] Envelope WithoutEdges(bool attack, bool release) const;
+
+        // Start and end at the first and last level instead of silence.
+        bool hold_head = false;
+        bool hold_tail = false;
+
         double p1 = 0.0;
         double p2 = 5.0;
         double p3 = 35.0;

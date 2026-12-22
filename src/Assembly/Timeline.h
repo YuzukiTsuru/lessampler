@@ -28,6 +28,8 @@ namespace lessampler {
         double skip_ms = 0.0;
         double length_ms = 0.0;
         Envelope envelope;
+        // Sung directly after the previous note in the list, without a rest.
+        bool connected = false;
     };
 
 }// namespace lessampler

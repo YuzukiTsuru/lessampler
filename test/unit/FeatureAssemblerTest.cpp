@@ -20,7 +20,7 @@ int main() {
     std::vector<TimelineNote> empty;
     bool rejected = false;
     try {
-        (void) RenderTimeline(empty, 44100, 0.99, configure);
+        (void) RenderTimeline(empty, 44100, 0.99, false, configure);
     } catch (const parameter_error &) {
         rejected = true;
     }
@@ -31,7 +31,7 @@ int main() {
     configure.neural_model_path.clear();
     rejected = false;
     try {
-        (void) RenderTimeline(one, 44100, 0.99, configure);
+        (void) RenderTimeline(one, 44100, 0.99, false, configure);
     } catch (const parameter_error &) {
         rejected = true;
     }

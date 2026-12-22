@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Unit tests for note placement, voicebank lookup, and plan output."""
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
+
+from lessampler_host.oto import OtoEntry, parse_oto, select_entry  # noqa: E402
+from lessampler_host.placement import MIN_JOIN_MS, note_timing, place_note, resolve_overlaps  # noqa: E402
+from lessampler_host.plan import PlanNote, format_plan  # noqa: E402
+from lessampler_host.ust import parse_ust, timed_notes  # noqa: E402
+
+UST = """[#VERSION]
+UST Version1.2
+[#SETTING]
+Tempo=120.00
+[#0000]
+Length=480
+Lyric=a
+NoteNum=60
+[#0001]
+Length=480
+Lyric=a
+NoteNum=62
+[#0002]
+Length=240
+Lyric=R
+NoteNum=60
+[#0003]
+Length=480
+Lyric=a
+NoteNum=64
+[#TRACKEND]
+"""
+
+
+def placed_notes(overlap: float, preutter: float = 60.0):
+    entry = OtoEntry(Path("a.wav"), "a", "a", offset=100.0, consonant=80.0, preutter=preutter, overlap=overlap)
+    with tempfile.TemporaryDirectory() as temporary:
+        path = Path(temporary) / "song.ust"
+        path.write_text(UST, encoding="utf-8")
+        tempo, _, notes = parse_ust(path)
+    placed = [place_note(note, entry) for note in timed_notes(notes, tempo)]
+    resolve_overlaps(placed)
+    return placed
+
+
+class PlacementTest(unittest.TestCase):
+    def test_rests_only_advance_time(self) -> None:
+        placed = placed_notes(30.0)
+        self.assertEqual([note.start_ms for note in placed], [0.0, 500.0, 1250.0])
+        self.assertEqual([note.note.index for note in placed], [0, 1, 3])
+
+    def segment_overlap(self, overlap: float, smooth: bool) -> float:
+        first, second, _ = placed_notes(overlap)
+        timing = note_timing(first, second, smooth)
+        self.assertGreaterEqual(timing.required_ms, timing.length_ms + timing.skip_ms)
+        return timing.position_ms + timing.length_ms - note_timing(second, None).position_ms
+
+    def test_segments_overlap_by_the_oto_overlap(self) -> None:
+        for smooth in (False, True):
+            self.assertAlmostEqual(self.segment_overlap(30.0, smooth), 30.0)
+
+    def test_smooth_extends_short_overlaps_only(self) -> None:
+        self.assertAlmostEqual(self.segment_overlap(5.0, False), 5.0)
+        self.assertAlmostEqual(self.segment_overlap(5.0, True), MIN_JOIN_MS)
+        self.assertAlmostEqual(self.segment_overlap(0.0, True), MIN_JOIN_MS)
+
+    def test_deliberate_gap_is_kept(self) -> None:
+        for smooth in (False, True):
+            self.assertAlmostEqual(self.segment_overlap(-20.0, smooth), -20.0)
+
+    def test_note_before_rest_is_not_extended(self) -> None:
+        _, second, third = placed_notes(0.0)
+        self.assertEqual(note_timing(second, third, True), note_timing(second, third, False))
+
+
+class PlanTest(unittest.TestCase):
+    def test_join_fields(self) -> None:
+        notes = [PlanNote(Path("a.wav"), 0.0, 100.0), PlanNote(Path("b.wav"), 90.0, 100.0, connected=True)]
+        text = format_plan(notes, Path("out.wav"), 44100, "none", "smooth")
+        self.assertIn('join = "smooth"', text)
+        self.assertEqual(text.count("connected = true"), 1)
+        self.assertGreater(text.index("connected"), text.index("b.wav"))
+
+
+class OtoTest(unittest.TestCase):
+    def test_parse_and_select_by_pitch_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            bank = Path(temporary)
+            for folder in ("A3", "A4"):
+                (bank / folder).mkdir()
+                (bank / folder / "oto.ini").write_text(f"a.wav=- a{folder},10,20,-30,40,5\n", encoding="utf-8")
+            entries = parse_oto(bank)
+        self.assertEqual(len(entries), 2)
+        self.assertEqual((entries[0].offset, entries[0].cutoff, entries[0].overlap), (10.0, -30.0, 5.0))
+        # A bare lyric matches the last part of a VCV alias.
+        self.assertEqual(select_entry(entries, "a", 68, {}).folder, "A4")
+        self.assertEqual(select_entry(entries, "- a", 58, {}).folder, "A3")
+        self.assertIsNone(select_entry(entries, "ka", 60, {}))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -15,9 +15,11 @@
 #include <cstdint>
 #include <format>
 #include <numbers>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "Assembly/JoinPlanner.h"
 #include "Audio/Level.h"
 #include "Audio/Resample.h"
 #include "Audio/WavFile.h"
@@ -41,6 +43,35 @@ namespace lessampler {
             return Resample(data.samples, data.sample_rate, model_rate);
         }
 
+        struct NoteAudio {
+            std::vector<double> samples;
+            JoinNote note;
+        };
+
+        NoteAudio load_note(const TimelineNote &segment, int model_rate) {
+            NoteAudio audio;
+            audio.samples = read_model_rate(segment.input, model_rate);
+            audio.note = JoinNote{audio.samples, MillisecondsToSamples(segment.position_ms, model_rate),
+                                  MillisecondsToSamples(segment.skip_ms, model_rate),
+                                  MillisecondsToSamples(segment.length_ms, model_rate), segment.envelope};
+            return audio;
+        }
+
+        /*
+         * Mel magnitudes of two notes add without phase, so their fade is
+         * always the equal-gain one and the waveforms are not shifted.
+         */
+        std::optional<Join> plan_feature_join(const NoteAudio &outgoing, const NoteAudio &incoming, int model_rate) {
+            auto join = PlanJoin(outgoing.note, incoming.note, model_rate);
+            if (join) {
+                join->fade_length += join->fade_start;
+                join->fade_start = 0;
+                join->shift = 0;
+                join->similarity = 1.0;
+            }
+            return join;
+        }
+
         std::vector<double> silence(std::size_t count) {
             return std::vector<double>(count, 0.0);
         }
@@ -48,7 +79,7 @@ namespace lessampler {
     }// namespace
 
     AudioBuffer AssembleNeuralTimeline(std::span<const TimelineNote> segments, int sample_rate,
-                                       double peak_limit, const Config &configure) {
+                                       double peak_limit, bool smooth_joins, const Config &configure) {
         if (segments.empty()) {
             throw parameter_error("The feature plan has no notes");
         }
@@ -83,28 +114,39 @@ namespace lessampler {
         const double log_scale = spec.mel_base == MelBase::Log10 ? std::numbers::ln10 : 1.0;
         auto f0_estimator = CreateF0Estimator(resolved.f0_estimator, resolved);
 
-        for (const auto &segment: segments) {
-            auto resampled = read_model_rate(segment.input, spec.sample_rate);
+        std::optional<Join> head;
+        std::optional<NoteAudio> loaded;
+        for (std::size_t index = 0; index < segments.size(); ++index) {
+            const auto &segment = segments[index];
+            const NoteAudio audio = loaded ? std::move(*loaded) : load_note(segment, spec.sample_rate);
+            loaded.reset();
+            const auto note_head = std::exchange(head, std::nullopt);
+            if (smooth_joins && index + 1 < segments.size() && segments[index + 1].connected) {
+                loaded = load_note(segments[index + 1], spec.sample_rate);
+                head = plan_feature_join(audio, *loaded, spec.sample_rate);
+            }
+            const auto &resampled = audio.samples;
             if (resampled.empty()) {
                 continue;
             }
 
-            auto skip = MillisecondsToSamples(segment.skip_ms, spec.sample_rate);
-            auto length = MillisecondsToSamples(segment.length_ms, spec.sample_rate);
+            const auto skip = audio.note.offset;
+            const auto length = audio.note.length;
             if (length <= 0) {
                 continue;
             }
 
             std::vector<double> wave(static_cast<std::size_t>(length), 0.0);
             for (std::int64_t i = 0; i < length; ++i) {
-                const auto index = skip + i;
-                if (index >= 0 && static_cast<std::size_t>(index) < resampled.size()) {
-                    wave[static_cast<std::size_t>(i)] = resampled[static_cast<std::size_t>(index)];
+                const auto source = skip + i;
+                if (source >= 0 && static_cast<std::size_t>(source) < resampled.size()) {
+                    wave[static_cast<std::size_t>(i)] = resampled[static_cast<std::size_t>(source)];
                 }
             }
 
-            auto position = MillisecondsToSamples(segment.position_ms, spec.sample_rate);
-            auto gains = segment.envelope.GainCurve(wave.size(), spec.sample_rate);
+            auto position = audio.note.position;
+            auto gains = JoinedGains(audio.note, note_head ? &*note_head : nullptr, head ? &*head : nullptr,
+                                     spec.sample_rate);
 
             // Negative positions drop the head of the segment, matching the
             // wavtool's start<0 handling.
@@ -132,7 +174,27 @@ namespace lessampler {
             const auto lead = start % hop;
             wave.insert(wave.begin(), lead, 0.0);
             gains.insert(gains.begin(), lead, gains.front());
+            // At a joined edge the frames overlap the neighbouring note, so
+            // measure them on audio rather than on the padding: whatever lies
+            // around the segment in the render, or its mirror image.
+            const auto rendered = [&](std::int64_t source) {
+                return source >= 0 && static_cast<std::size_t>(source) < resampled.size()
+                               ? resampled[static_cast<std::size_t>(source)]
+                               : 0.0;
+            };
+            if (note_head) {
+                for (std::size_t i = 0; i < lead; ++i) {
+                    const auto distance = static_cast<std::int64_t>(lead - i);
+                    wave[i] = rendered(skip >= distance ? skip - distance : skip + distance);
+                }
+            }
+            const auto unpadded = wave.size();
             wave = PadToHop(wave, spec.hop_size);
+            if (head) {
+                for (std::size_t i = unpadded; i < wave.size(); ++i) {
+                    wave[i] = rendered(skip + length + static_cast<std::int64_t>(i - unpadded));
+                }
+            }
 
             // Extract raw mel; a single global level shift is applied after
             // assembly so per-note dynamics are not flattened.
@@ -166,9 +228,9 @@ namespace lessampler {
                 last_frame = std::max(last_frame, global_frame);
 
                 for (int bin = 0; bin < spec.mel_bins; ++bin) {
-                    const auto index = k * static_cast<std::size_t>(spec.mel_bins) + static_cast<std::size_t>(bin);
+                    const auto mel_index = k * static_cast<std::size_t>(spec.mel_bins) + static_cast<std::size_t>(bin);
                     sum_mel[global_frame * static_cast<std::size_t>(spec.mel_bins) + static_cast<std::size_t>(bin)] +=
-                            std::exp(static_cast<double>(mel[index]) * log_scale) * gain;
+                            std::exp(static_cast<double>(mel[mel_index]) * log_scale) * gain;
                 }
 
                 if (uv[k] == 0.0f && f0[k] > 0.0f) {

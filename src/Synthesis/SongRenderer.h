@@ -33,9 +33,10 @@ namespace lessampler {
     /*
      * Assemble note renders as mel/F0 features and run the vocoder once. This
      * keeps the per-note timbre instead of resynthesizing a finished mix.
+     * smooth_joins crossfades connected notes and matches their level.
      */
     [[nodiscard]] AudioBuffer RenderTimeline(std::span<const TimelineNote> notes, int sample_rate,
-                                             double peak_limit, const Config &configure);
+                                             double peak_limit, bool smooth_joins, const Config &configure);
 
 }// namespace lessampler
 

@@ -13,6 +13,10 @@ from .ust import TimedNote, optional_float, parse_float
 # and the vowel never sounds. Keep at least this much vowel in the segment.
 MIN_VOWEL_MS = 30.0
 
+# Shortest crossfade of a smooth join. Shorter overlaps would click or leave a
+# dip, so the outgoing note is held a little longer.
+MIN_JOIN_MS = 15.0
+
 # Tick-derived times differ by a few ULPs even for adjacent notes.
 ADJACENT_MS = 1e-4
 
@@ -110,13 +114,19 @@ def resolve_overlaps(notes: Sequence[PlacedNote]) -> None:
         previous = note
 
 
-def note_timing(note: PlacedNote, following: PlacedNote | None) -> NoteTiming:
-    """Derive the segment and the buffer to request from the resampler."""
+def note_timing(note: PlacedNote, following: PlacedNote | None, smooth: bool = False) -> NoteTiming:
+    """Derive the segment and the buffer to request from the resampler.
+
+    smooth holds the note until it overlaps the following one by MIN_JOIN_MS.
+    A negative overlap is a deliberate gap before a plosive and stays.
+    """
     tail_intrude = 0.0
     tail_overlap = 0.0
     if following is not None and is_adjacent(note, following):
         tail_intrude = max(following.preutterance_ms, following.preutterance_ms - following.overlap_ms)
         tail_overlap = max(following.overlap_ms, 0.0)
+        if smooth and following.overlap_ms >= 0.0:
+            tail_overlap = max(tail_overlap, MIN_JOIN_MS)
     length = max(0.0, note.duration_ms + note.preutterance_ms - tail_intrude + tail_overlap)
 
     # A preutterance longer than the oto value pulls the sample start back.

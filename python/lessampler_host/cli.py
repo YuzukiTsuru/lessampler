@@ -21,6 +21,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="assemble mel/F0 features and run the vocoder once (requires [neural] model_path)")
     parser.add_argument("--master", choices=["none", "natural", "warm", "power"], default="warm",
                         help="final tone/level preset (default: warm; use none for the old raw mix)")
+    parser.add_argument("--join", choices=["smooth", "classic"], default="smooth",
+                        help="smooth crossfades, phase-aligns and level-matches touching notes; "
+                             "classic mixes the UST envelopes only (default: smooth)")
     parser.add_argument("--expression", type=Path, default=None,
                         help="optional expression.toml for automatic breath/vibrato/portamento")
     parser.add_argument("--auto-breath", dest="auto_breath", action="store_true", default=None,

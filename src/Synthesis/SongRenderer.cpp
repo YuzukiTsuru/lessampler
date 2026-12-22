@@ -29,9 +29,9 @@ namespace lessampler {
         return PolishWithNeural(samples, sample_rate, configure);
     }
 
-    AudioBuffer RenderTimeline(std::span<const TimelineNote> notes, int sample_rate, double peak_limit,
+    AudioBuffer RenderTimeline(std::span<const TimelineNote> notes, int sample_rate, double peak_limit, bool smooth_joins,
                                const Config &configure) {
-        return AssembleNeuralTimeline(notes, sample_rate, peak_limit, configure);
+        return AssembleNeuralTimeline(notes, sample_rate, peak_limit, smooth_joins, configure);
     }
 
 #else
@@ -44,7 +44,7 @@ namespace lessampler {
         throw parameter_error("The neural backend is not enabled in this build");
     }
 
-    AudioBuffer RenderTimeline(std::span<const TimelineNote>, int, double, const Config &) {
+    AudioBuffer RenderTimeline(std::span<const TimelineNote>, int, double, bool, const Config &) {
         throw parameter_error("The neural backend is not enabled in this build");
     }
 

@@ -120,6 +120,23 @@ namespace lessampler {
         return envelope;
     }
 
+    Envelope Envelope::WithoutEdges(bool attack, bool release) const {
+        Envelope result = *this;
+        if (attack) {
+            result.hold_head = true;
+            result.p1 = 0.0;
+            result.p2 = 0.0;
+            result.v1 = v2;
+        }
+        if (release) {
+            result.hold_tail = true;
+            result.p3 = 0.0;
+            result.p4 = 0.0;
+            result.v4 = v3;
+        }
+        return result;
+    }
+
     std::vector<double> Envelope::GainCurve(std::size_t sample_count, int sample_rate) const {
         if (sample_count == 0) {
             return {};
@@ -150,13 +167,13 @@ namespace lessampler {
 
         std::vector<Point> points;
         points.reserve(7);
-        points.push_back(Point{0.0, 0.0});
+        points.push_back(Point{0.0, hold_head ? v1 / 100.0 : 0.0});
         points.push_back(Point{envelope_p1, v1 / 100.0});
         points.push_back(Point{envelope_p1 + envelope_p2, v2 / 100.0});
         points.push_back(Point{envelope_p1 + envelope_p2 + envelope_p5, v5 / 100.0});
         points.push_back(Point{length_ms - envelope_p4 - envelope_p3, v3 / 100.0});
         points.push_back(Point{length_ms - envelope_p4, v4 / 100.0});
-        points.push_back(Point{length_ms, 0.0});
+        points.push_back(Point{length_ms, hold_tail ? v4 / 100.0 : 0.0});
 
         for (auto &point: points) {
             point.x = std::clamp(point.x, 0.0, length_ms);

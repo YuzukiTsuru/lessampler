@@ -20,6 +20,10 @@ add_executable(CommandLineTest unit/CommandLineTest.cpp "${PROJECT_SOURCE_DIR}/s
 target_link_libraries(CommandLineTest PRIVATE Core)
 lessampler_add_test(CommandLineTest unit)
 
+add_executable(JoinPlannerTest unit/JoinPlannerTest.cpp)
+target_link_libraries(JoinPlannerTest PRIVATE Assembly HostWavtool)
+lessampler_add_test(JoinPlannerTest unit)
+
 add_executable(PitchBendTest unit/PitchBendTest.cpp)
 target_link_libraries(PitchBendTest PRIVATE HostResampler)
 lessampler_add_test(PitchBendTest unit)
@@ -175,6 +179,14 @@ if (Python3_Interpreter_FOUND)
     add_test(NAME ExpressionTest
             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/python/test_expression.py")
     set_tests_properties(ExpressionTest PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+            LABELS "unit"
+            TIMEOUT 60
+    )
+
+    add_test(NAME PlacementTest
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/python/test_placement.py")
+    set_tests_properties(PlacementTest PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
             LABELS "unit"
             TIMEOUT 60

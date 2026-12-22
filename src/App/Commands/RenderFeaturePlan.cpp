@@ -28,7 +28,7 @@ namespace lessampler {
         }
         Timer timer;
         const int sample_rate = plan.sample_rate > 0 ? plan.sample_rate : 44100;
-        auto result = RenderTimeline(plan.notes, sample_rate, plan.peak_normalize, configure);
+        auto result = RenderTimeline(plan.notes, sample_rate, plan.peak_normalize, plan.smooth_joins, configure);
         LOG_INFO << timer.GetTimer("Feature assembly: ");
         MasterChain::Process(result.samples, result.sample_rate, 1, CreateMasterOptions(plan.master));
         WavFile::WriteMono(plan.output, result.samples, result.sample_rate);

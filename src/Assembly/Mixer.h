@@ -14,8 +14,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <span>
 
 #include "Assembly/Envelope.h"
+#include "Assembly/Timeline.h"
 #include "Audio/AudioBuffer.h"
 
 namespace lessampler {
@@ -53,6 +55,13 @@ namespace lessampler {
      * current end of the output. A negative overlap inserts silence.
      */
         static void AppendRelative(InterleavedBuffer &output, const MixSegment &segment, double overlap_ms);
+
+        /*
+     * Mix a whole song. Each connected note is crossfaded with the one before
+     * it, phase-aligned, and matched in level (see JoinPlanner). Notes
+     * next to a rest keep their full envelope, as AppendAt renders them.
+     */
+        static void AppendJoined(InterleavedBuffer &output, std::span<const TimelineNote> notes);
 
         /*
      * Clamp to [-1, 1] and write 16-bit PCM. When peak_limit is > 0 and the

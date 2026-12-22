@@ -84,24 +84,24 @@ int main() {
     CHECK_EQ(plan.master, "warm");
 
     {
-        std::ofstream plan(plan_path);
-        plan << "output = \"out.wav\"\n"
-                "master = \"\"\n"
-                "[[notes]]\n"
-                "input = \"in.wav\"\n"
-                "position_ms = 0.0\n"
-                "length_ms = 10.0\n";
+        std::ofstream stream(plan_path);
+        stream << "output = \"out.wav\"\n"
+                  "master = \"\"\n"
+                  "[[notes]]\n"
+                  "input = \"in.wav\"\n"
+                  "position_ms = 0.0\n"
+                  "length_ms = 10.0\n";
     }
     CHECK_EQ(WavtoolPlan::Parse(plan_path).master, "warm");
 
     {
-        std::ofstream plan(plan_path);
-        plan << "output = \"out.wav\"\n"
-                "master = \"not-a-preset\"\n"
-                "[[notes]]\n"
-                "input = \"in.wav\"\n"
-                "position_ms = 0.0\n"
-                "length_ms = 10.0\n";
+        std::ofstream stream(plan_path);
+        stream << "output = \"out.wav\"\n"
+                  "master = \"not-a-preset\"\n"
+                  "[[notes]]\n"
+                  "input = \"in.wav\"\n"
+                  "position_ms = 0.0\n"
+                  "length_ms = 10.0\n";
     }
     rejected = false;
     try {

@@ -21,7 +21,7 @@ from .breath import (
 from .expression import auto_portamento_glide, load_expression
 from .oto import OtoEntry, parse_oto, parse_prefix_map, probe_wav, select_entry
 from .pitch import pitchbend_string, previous_pitch_context
-from .placement import MIN_VOWEL_MS, PlacedNote, note_timing, place_note, resolve_overlaps
+from .placement import MIN_VOWEL_MS, PlacedNote, is_adjacent, note_timing, place_note, resolve_overlaps
 from .plan import DEFAULT_ENVELOPE, PlanNote, format_plan
 from .ust import TimedNote, midi_to_name, parse_float, parse_ust, timed_notes
 
@@ -40,6 +40,8 @@ class RenderOptions:
     polish: bool = False
     feature: bool = False
     master: str = "warm"
+    # "smooth" crossfades, phase-aligns, and level-matches touching notes.
+    join: str = "smooth"
     expression: Path | None = None
     auto_breath: bool | None = None
     auto_vibrato: bool | None = None
@@ -151,10 +153,11 @@ def render_notes(
     work: Path,
 ) -> list[PlanNote]:
     segments: list[PlanNote] = []
+    last_rendered: PlacedNote | None = None
     for index, note in enumerate(placed):
         previous = placed[index - 1] if index > 0 else None
         following = placed[index + 1] if index + 1 < len(placed) else None
-        timing = note_timing(note, following)
+        timing = note_timing(note, following, options.join == "smooth")
         if timing.fixed_ms < timing.fixed_requested_ms - 1e-6:
             print(
                 f"[warn] note {index} ({note.entry.alias}): fixed {timing.fixed_requested_ms:.1f}ms "
@@ -194,8 +197,11 @@ def render_notes(
                 timing.length_ms,
                 timing.skip_ms,
                 fields.get("Envelope", DEFAULT_ENVELOPE),
+                # A failed note leaves a hole, so nothing joins across it.
+                connected=last_rendered is not None and last_rendered is previous and is_adjacent(last_rendered, note),
             )
         )
+        last_rendered = note
     return segments
 
 
@@ -262,7 +268,7 @@ def assemble(segments: list[PlanNote], options: RenderOptions, sample_rate: int,
     # --polish masters after the neural pass; keep its input raw so the chain
     # is applied exactly once.
     master = "none" if options.polish else options.master
-    plan.write_text(format_plan(segments, output, sample_rate, master), encoding="utf-8")
+    plan.write_text(format_plan(segments, output, sample_rate, master, options.join), encoding="utf-8")
 
     if options.feature:
         result = run_tool([str(options.lessampler), "--feature-plan", str(plan)])

@@ -26,6 +26,8 @@ namespace lessampler {
         int channels = 0;
         double peak_normalize = 0.0;
         std::string master = "none";
+        // join = "smooth": crossfade, align and level-match connected notes.
+        bool smooth_joins = false;
         std::vector<TimelineNote> notes;
 
         [[nodiscard]] static WavtoolPlan Parse(const std::filesystem::path &path);

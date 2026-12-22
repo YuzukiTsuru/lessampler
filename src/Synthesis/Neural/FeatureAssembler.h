@@ -27,7 +27,7 @@ namespace lessampler {
  * space. F0 is blended in log space by the same weights.
  */
     [[nodiscard]] AudioBuffer AssembleNeuralTimeline(std::span<const TimelineNote> segments,
-                                                     int sample_rate, double peak_limit,
+                                                     int sample_rate, double peak_limit, bool smooth_joins,
                                                      const Config &configure);
 
 }// namespace lessampler
