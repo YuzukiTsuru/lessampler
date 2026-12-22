@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
@@ -52,6 +52,13 @@ class ConfiguratorTest(unittest.TestCase):
                 if spec.get("frontend"):
                     self.assertEqual(parsed["neural"]["frontend"], spec["frontend"])
 
+    @unittest.skipIf(tomllib is None, "tomllib requires Python 3.11+")
+    def test_windows_path_survives_toml(self) -> None:
+        path = PureWindowsPath("D:\\voices\\new\\model.onnx")
+        parsed = tomllib.loads(f"model_path = {configurator._toml_path(path, 'nhv')}")
+        self.assertEqual(parsed["model_path"], str(path))
+
+    @unittest.skipIf(tomllib is None, "tomllib requires Python 3.11+")
     def test_models_dir_makes_absolute_paths(self) -> None:
         args = argparse.Namespace(
             scenario="nhv-note",
@@ -65,9 +72,10 @@ class ConfiguratorTest(unittest.TestCase):
             list=False,
         )
         text = configurator.build_config("nhv-note", args)
-        self.assertIn("nhv_v3_3.onnx", text)
-        self.assertIn(str(Path("relative-models").resolve()), text)
+        model = Path(tomllib.loads(text)["neural"]["model_path"])
+        self.assertEqual(model, Path("relative-models").resolve() / "nhv_v3_3.onnx")
 
+    @unittest.skipIf(tomllib is None, "tomllib requires Python 3.11+")
     def test_explicit_model_path_wins(self) -> None:
         args = argparse.Namespace(
             scenario="pcnsf-note",
@@ -81,7 +89,8 @@ class ConfiguratorTest(unittest.TestCase):
             list=False,
         )
         text = configurator.build_config("pcnsf-note", args)
-        self.assertIn("/tmp/custom.onnx", text)
+        model = Path(tomllib.loads(text)["neural"]["model_path"])
+        self.assertEqual(model, Path("/tmp/custom.onnx").resolve())
 
     def test_list_output(self) -> None:
         buffer = io.StringIO()
