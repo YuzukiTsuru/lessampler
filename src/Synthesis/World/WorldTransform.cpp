@@ -23,6 +23,16 @@
 
 namespace lessampler {
 
+    namespace {
+
+        // 0 below low, 1 above high, with zero slope at both ends.
+        double smooth_ramp(double value, double low, double high) {
+            const double x = std::clamp((value - low) / (high - low), 0.0, 1.0);
+            return x * x * (3.0 - 2.0 * x);
+        }
+
+    }// namespace
+
     WorldModel TransformWorld(const WorldModel &source, const NoteParams &params) {
         std::vector<double> f0 = source.f0;
         CenterF0(f0, params.target_f0);
@@ -72,14 +82,12 @@ namespace lessampler {
         // A first rule-based variance layer. High notes that were shifted up
         // from a lower sample get more harmonic energy, less noise and a
         // little low-harmonic tension; noisy samples get their aperiodic part
-        // reduced. The natural case leaves the model bit-exact.
+        // reduced. Both rules fade in, so two notes on either side of a limit
+        // do not differ in timbre. Below the ramps the model stays bit-exact.
         const double pitch_ratio = source_mean_f0 > 0.0 && params.target_f0 > 0.0
                                            ? params.target_f0 / source_mean_f0
                                            : 1.0;
-        const bool high_note = pitch_ratio > std::pow(2.0, 5.0 / 12.0);
-        double voicing_db = high_note ? 1.5 : 0.0;
-        double breathiness_db = high_note ? -1.5 : 0.0;
-        const double tension = high_note ? 0.15 : 0.0;
+        const double raised = smooth_ramp(12.0 * std::log2(pitch_ratio), 2.0, 8.0);
         double ap_sum = 0.0;
         std::size_t ap_count = 0;
         for (std::size_t i = 0; i < source.f0.size(); ++i) {
@@ -92,12 +100,13 @@ namespace lessampler {
             }
         }
         const double mean_ap = ap_count > 0 ? ap_sum / static_cast<double>(ap_count) : 0.0;
-        if (mean_ap > 0.6) {
-            breathiness_db -= 2.0;
-        }
+        const double noisy = smooth_ramp(mean_ap, 0.5, 0.7);
+        const double voicing_db = 1.5 * raised;
+        const double breathiness_db = -1.5 * raised - 2.0 * noisy;
+        const double tension = 0.15 * raised;
         const double voicing_gain = std::pow(10.0, voicing_db / 20.0);
         const double breathiness_gain = std::pow(10.0, breathiness_db / 20.0);
-        const bool style_active = high_note || mean_ap > 0.6;
+        const bool style_active = raised > 0.0 || noisy > 0.0;
         const double note_duration_ms = static_cast<double>(output_frames) * source.frame_period;
 
         for (std::size_t i = 0; i < output_frames; ++i) {

@@ -148,5 +148,20 @@ int main() {
     CHECK_NEAR(morph_model.aperiodicity[50][0], cry_model.aperiodicity[0][0], 1e-12);
     CHECK_NEAR(morph_model.aperiodicity[60][0], morph_model.aperiodicity[50][0], 1e-12);
 
+    // The rule for raised notes fades in: a semitone never switches the timbre.
+    double previous = 0.5;
+    for (int semitone = 1; semitone <= 12; ++semitone) {
+        auto raised_params = params;
+        raised_params.target_f0 = 440.0 * std::pow(2.0, semitone / 12.0);
+        const double noise = TransformWorld(model, raised_params).aperiodicity[0][0];
+        CHECK(noise <= previous + 1e-12);
+        CHECK(previous - noise < 0.05);
+        if (semitone == 2) {
+            CHECK_NEAR(noise, 0.5, 1e-12);
+        }
+        previous = noise;
+    }
+    CHECK(previous < 0.45);
+
     return test::finish();
 }
