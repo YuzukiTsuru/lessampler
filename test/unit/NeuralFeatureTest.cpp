@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "Audio/Resample.h"
 #include "Synthesis/Neural/MelSpectrogram.h"
 #include "Synthesis/Neural/NeuralFeatures.h"
 
@@ -49,15 +50,15 @@ namespace {
 
 int main() {
     const auto source = sine(44100, 440.0, 1.0);
-    const auto same = MelSpectrogram::Resample(source, 44100, 44100);
+    const auto same = Resample(source, 44100, 44100);
     CHECK_EQ(same.size(), source.size());
     CHECK(same == source);
 
     const auto half = sine(22050, 440.0, 1.0);
-    const auto upsampled = MelSpectrogram::Resample(half, 22050, 44100);
+    const auto upsampled = Resample(half, 22050, 44100);
     CHECK_EQ(upsampled.size(), half.size() * 2);
     CHECK_NEAR(pitch_of(upsampled, 44100), 440.0, 2.0);
-    const auto downsampled = MelSpectrogram::Resample(upsampled, 44100, 22050);
+    const auto downsampled = Resample(upsampled, 44100, 22050);
     CHECK_EQ(downsampled.size(), half.size());
     CHECK_NEAR(pitch_of(downsampled, 22050), 440.0, 2.0);
 

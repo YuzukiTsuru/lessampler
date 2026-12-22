@@ -20,23 +20,14 @@
 #include <system_error>
 
 #include "Core/Error.h"
+#include "Core/Text.h"
 
-namespace lessampler::wavtool {
+namespace lessampler {
 
     namespace {
 
-        std::string_view trim(std::string_view text) {
-            while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r')) {
-                text.remove_prefix(1);
-            }
-            while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r')) {
-                text.remove_suffix(1);
-            }
-            return text;
-        }
-
         double parse_number(std::string_view text, std::string_view name) {
-            text = trim(text);
+            text = Trim(text);
             if (!text.empty() && text.front() == '+') {
                 text.remove_prefix(1);
             }
@@ -54,7 +45,7 @@ namespace lessampler::wavtool {
         }
 
         double optional_number(std::span<const std::string_view> args, std::size_t index, double fallback) {
-            if (index >= args.size() || trim(args[index]).empty()) {
+            if (index >= args.size() || Trim(args[index]).empty()) {
                 return fallback;
             }
             return parse_number(args[index], "wavtool argument");
@@ -63,7 +54,7 @@ namespace lessampler::wavtool {
     }// namespace
 
     double WavtoolProtocol::ParseDuration(std::string_view text) {
-        text = trim(text);
+        text = Trim(text);
         if (text.empty()) {
             return 0.0;
         }
@@ -102,8 +93,8 @@ namespace lessampler::wavtool {
         }
 
         WavtoolRequest request;
-        request.output = std::filesystem::path(trim(args[1]));
-        request.input = std::filesystem::path(trim(args[2]));
+        request.output = std::filesystem::path(Trim(args[1]));
+        request.input = std::filesystem::path(Trim(args[2]));
         request.skip_ms = ParseDuration(args[3]);
         request.length_ms = ParseDuration(args[4]);
 
@@ -132,4 +123,4 @@ namespace lessampler::wavtool {
                   "The classic protocol requires all 15 positional arguments.\n";
     }
 
-}// namespace lessampler::wavtool
+}// namespace lessampler

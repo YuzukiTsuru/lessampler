@@ -16,21 +16,11 @@
 
 namespace lessampler {
 
-    class PitchBendDecoder {
-    public:
-        PitchBendDecoder(std::string_view pitch, int count);
-
-        [[nodiscard]] std::vector<int> GetPitchBend() const;
-
-    private:
-        std::string_view pitch;
-        std::vector<int> pitch_bend;
-
-    private:
-        static int GetDataFromUTAU64(char value);
-
-        void PitchBendDecode();
-    };
+    /*
+     * Decode UTAU's base-64 pitch bend with #n# run lengths into exactly
+     * count values in cents. Missing values are zero.
+     */
+    [[nodiscard]] std::vector<int> DecodePitchBend(std::string_view text, int count);
 
 }// namespace lessampler
 

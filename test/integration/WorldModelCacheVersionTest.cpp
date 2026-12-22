@@ -19,7 +19,7 @@ int main() {
     std::filesystem::create_directories(root);
 
     const auto wav_path = root / "source.wav";
-    WavIO::WriteWav(wav_path, std::vector<double>(1000, 0.1), 44100);
+    WavFile::WriteMono(wav_path, std::vector<double>(1000, 0.1), 44100);
 
     const auto model_path = root / "source.lessaudio";
     Config configure;
@@ -32,12 +32,11 @@ int main() {
         out.write(reinterpret_cast<const char *>(&version), sizeof(version));
     }
 
-    WorldModelCache reader(wav_path);
-    CHECK(!reader.CheckAudioModel(configure));
+    CHECK(!WorldCacheIsCurrent(wav_path, configure));
 
     bool rejected = false;
     try {
-        static_cast<void>(reader.ReadAudioModel(configure));
+        static_cast<void>(LoadWorldCache(wav_path, configure));
     } catch (const std::exception &) {
         rejected = true;
     }
@@ -51,10 +50,10 @@ int main() {
         out.write(reinterpret_cast<const char *>(&version), sizeof(version));
     }
 
-    CHECK(!reader.CheckAudioModel(configure));
+    CHECK(!WorldCacheIsCurrent(wav_path, configure));
     rejected = false;
     try {
-        static_cast<void>(reader.ReadAudioModel(configure));
+        static_cast<void>(LoadWorldCache(wav_path, configure));
     } catch (const std::exception &) {
         rejected = true;
     }

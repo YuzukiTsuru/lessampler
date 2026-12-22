@@ -18,14 +18,13 @@
 
 namespace lessampler {
 
-    class UTAUParameterParser {
+    class ResamplerProtocol {
     public:
-        explicit UTAUParameterParser(std::span<const std::string_view> args);
-
-        [[nodiscard]] UTAUPara get_para() const;
-
-    private:
-        UTAUPara utauPara;
+        /*
+         * args includes the program name. Omitted trailing arguments keep
+         * their defaults; malformed ones throw parameter_error.
+         */
+        [[nodiscard]] static ResamplerArguments Parse(std::span<const std::string_view> args);
     };
 
 }// namespace lessampler

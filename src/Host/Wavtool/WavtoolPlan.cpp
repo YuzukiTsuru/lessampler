@@ -18,13 +18,13 @@
 
 #include <toml++/toml.hpp>
 
+#include "Assembly/Mixer.h"
 #include "Audio/Dsp/MasterChain.h"
 #include "Audio/WavFile.h"
 #include "Core/Error.h"
 #include "Core/MasterPresetKind.h"
-#include "Assembly/Mixer.h"
 
-namespace lessampler::wavtool {
+namespace lessampler {
 
     namespace {
 
@@ -123,7 +123,7 @@ namespace lessampler::wavtool {
             if (note == nullptr) {
                 throw parameter_error("wavtool plan notes must be tables");
             }
-            WavtoolPlanNote entry;
+            TimelineNote entry;
             entry.input = from_utf8(required_string(*note, "input", "wavtool plan note"));
             entry.position_ms = required_double(*note, "position_ms", "wavtool plan note");
             entry.skip_ms = optional_double(*note, "skip_ms", 0.0, "wavtool plan note");
@@ -160,7 +160,7 @@ namespace lessampler::wavtool {
                 if (!std::filesystem::exists(note.input)) {
                     continue;
                 }
-                const auto info = WavIO::ProbeWav(note.input);
+                const auto info = WavFile::Probe(note.input);
                 if (sample_rate <= 0) {
                     sample_rate = info.sample_rate;
                 }
@@ -177,19 +177,19 @@ namespace lessampler::wavtool {
             channels = 1;
         }
 
-        WavBuffer output;
+        InterleavedBuffer output;
         output.sample_rate = sample_rate;
         output.channels = channels;
 
         for (const auto &note: plan.notes) {
             const auto position = static_cast<std::int64_t>(
                     std::llround(note.position_ms * static_cast<double>(sample_rate) / 1000.0));
-            WavAssembly::AppendAt(output, WavSegment{note.input, note.skip_ms, note.length_ms, note.envelope}, position);
+            Mixer::AppendAt(output, MixSegment{note.input, note.skip_ms, note.length_ms, note.envelope}, position);
         }
 
         MasterChain::Process(output.samples, output.sample_rate, output.channels,
                              CreateMasterOptions(plan.master));
-        WavAssembly::Write(output, plan.output, plan.peak_normalize);
+        Mixer::Write(output, plan.output, plan.peak_normalize);
     }
 
-}// namespace lessampler::wavtool
+}// namespace lessampler

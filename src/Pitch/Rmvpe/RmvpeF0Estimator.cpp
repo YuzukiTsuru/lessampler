@@ -15,10 +15,10 @@
 #include <cstddef>
 #include <vector>
 
-#include "Pitch/F0Track.h"
+#include "Audio/Resample.h"
 #include "Config/Config.h"
 #include "Core/Error.h"
-#include "Audio/Resample.h"
+#include "Pitch/F0Track.h"
 
 namespace lessampler {
 

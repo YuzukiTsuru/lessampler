@@ -14,30 +14,16 @@
 #include <span>
 
 #include "Config/Config.h"
-#include "Synthesis/World/WorldPara.h"
+#include "Synthesis/World/WorldModel.h"
 
 namespace lessampler {
 
-    class WorldAnalyzer {
-    public:
-        WorldAnalyzer(std::span<const double> x, int fs, const Config &config, int max_workers = 0);
-
-        [[nodiscard]] WorldPara TakeModule();
-
-    private:
-        void SpectralEnvelopeEstimation();
-
-        void AperiodicityEstimation();
-
-    protected:
-        const double *x = nullptr;
-        int x_length = 0;
-
-        WorldPara worldPara;
-
-        Config configure;
-        int max_workers_ = 0;
-    };
+    /*
+     * F0 (selected estimator), CheapTrick envelope and D4C aperiodicity.
+     * The result does not depend on max_workers; zero uses the default.
+     */
+    [[nodiscard]] WorldModel AnalyzeWorld(std::span<const double> samples, int sample_rate, const Config &configure,
+                                          int max_workers = 0);
 
 }// namespace lessampler
 

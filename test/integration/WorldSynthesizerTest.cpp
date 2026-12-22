@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "Config/Config.h"
-#include "Synthesis/World/WorldModelBuilder.h"
+#include "Synthesis/World/WorldAnalyzer.h"
 #include "Synthesis/World/WorldSynthesizer.h"
 
 using namespace lessampler;
@@ -23,7 +23,7 @@ int main() {
     }
 
     Config configure;
-    const auto model = BuildWorldModel(samples, fs, configure);
+    const auto model = AnalyzeWorld(samples, fs, configure);
 
     const auto output = SynthesizeWorld(model, 4410);
     CHECK_EQ(output.size(), static_cast<std::size_t>(4410));

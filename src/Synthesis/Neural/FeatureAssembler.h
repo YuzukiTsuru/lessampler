@@ -14,8 +14,9 @@
 #include <cstddef>
 #include <span>
 
-#include "Config/Config.h"
 #include "Assembly/Timeline.h"
+#include "Audio/AudioBuffer.h"
+#include "Config/Config.h"
 
 namespace lessampler {
 
@@ -25,9 +26,9 @@ namespace lessampler {
  * model's target RMS, weighted by its UST envelope, and summed in linear mel
  * space. F0 is blended in log space by the same weights.
  */
-    [[nodiscard]] FeatureAssembleResult AssembleFeatureTimeline(std::span<const FeatureSegment> segments,
-                                                                int sample_rate, double peak_limit,
-                                                                const Config &configure);
+    [[nodiscard]] AudioBuffer AssembleNeuralTimeline(std::span<const TimelineNote> segments,
+                                                     int sample_rate, double peak_limit,
+                                                     const Config &configure);
 
 }// namespace lessampler
 

@@ -22,35 +22,31 @@ extern "C" {
 
 namespace lessampler {
 
-    namespace backend {
+    struct LlsmChunkDeleter {
+        void operator()(llsm_chunk *value) const;
+    };
 
-        struct LlsmChunkDeleter {
-            void operator()(llsm_chunk *value) const;
-        };
+    using LlsmChunkPtr = std::unique_ptr<llsm_chunk, LlsmChunkDeleter>;
 
-        using LlsmChunkPtr = std::unique_ptr<llsm_chunk, LlsmChunkDeleter>;
-
-        /*
+    /*
      * Layer-1 cache for the LLSM backend. The analysis only depends on the
      * source waveform and the F0 settings, not on the UTAU note parameters, so
      * every note rendered from the same sample can reuse it.
      */
-        [[nodiscard]] std::filesystem::path LlsmCachePath(const std::filesystem::path &input_path);
+    [[nodiscard]] std::filesystem::path LlsmCachePath(const std::filesystem::path &input_path);
 
-        /*
+    /*
      * Returns nullptr when the cache is missing, stale, or malformed.
      */
-        [[nodiscard]] LlsmChunkPtr LoadLlsmCache(const std::filesystem::path &input_path,
-                                                 const Config &configure);
+    [[nodiscard]] LlsmChunkPtr LoadLlsmCache(const std::filesystem::path &input_path,
+                                             const Config &configure);
 
-        /*
+    /*
      * Best-effort save. Throws only for an actual I/O failure; callers may
      * treat a failed cache write as non-fatal.
      */
-        void SaveLlsmCache(const std::filesystem::path &input_path,
-                           const Config &configure, const llsm_chunk *chunk);
-
-    }// namespace backend
+    void SaveLlsmCache(const std::filesystem::path &input_path,
+                       const Config &configure, const llsm_chunk *chunk);
 
 }// namespace lessampler
 

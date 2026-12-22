@@ -8,19 +8,21 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_SYNTHESIS_WORLD_WORLDMODELBUILDER_H
-#define LESSAMPLER_SYNTHESIS_WORLD_WORLDMODELBUILDER_H
+#ifndef LESSAMPLER_CORE_TEXT_H
+#define LESSAMPLER_CORE_TEXT_H
 
-#include <span>
-
-#include "Config/Config.h"
-#include "Synthesis/World/WorldModel.h"
+#include <string>
+#include <string_view>
 
 namespace lessampler {
 
-    [[nodiscard]] WorldModel BuildWorldModel(std::span<const double> samples, int fs, const Config &configure,
-                                             int max_workers = 0);
+    [[nodiscard]] std::string_view Trim(std::string_view text);
+
+    [[nodiscard]] std::string ToLower(std::string_view text);
+
+    // A TOML basic string with backslashes and quotes escaped.
+    [[nodiscard]] std::string TomlQuote(std::string_view text);
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_SYNTHESIS_WORLD_WORLDMODELBUILDER_H
+#endif//LESSAMPLER_CORE_TEXT_H

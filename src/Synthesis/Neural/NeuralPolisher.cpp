@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "Audio/Level.h"
+#include "Audio/Resample.h"
 #include "Core/Error.h"
 #include "Core/Log.h"
 #include "Pitch/F0EstimatorFactory.h"
@@ -25,25 +27,8 @@
 
 namespace lessampler {
 
-    namespace {
-
-        double root_mean_square(std::span<const double> samples) {
-            if (samples.empty()) {
-                return 0.0;
-            }
-            double sum = 0.0;
-            for (double value: samples) {
-                if (std::isfinite(value)) {
-                    sum += value * value;
-                }
-            }
-            return std::sqrt(sum / static_cast<double>(samples.size()));
-        }
-
-    }// namespace
-
-    NeuralPolishResult PolishWithNeural(std::span<const double> samples, int sample_rate,
-                                        const Config &configure) {
+    AudioBuffer PolishWithNeural(std::span<const double> samples, int sample_rate,
+                                 const Config &configure) {
         if (samples.empty() || sample_rate <= 0) {
             throw parameter_error("The polish input is empty");
         }
@@ -55,7 +40,7 @@ namespace lessampler {
         const auto &spec = resolved.neural_spec;
         auto model = LoadNeuralModel(resolved.neural_model_path, resolved.neural_threads, spec);
 
-        std::vector<double> wave = MelSpectrogram::Resample(samples, sample_rate, spec.sample_rate);
+        std::vector<double> wave = Resample(samples, sample_rate, spec.sample_rate);
         if (wave.empty()) {
             throw parameter_error("The polish input is empty after resampling");
         }
@@ -97,8 +82,8 @@ namespace lessampler {
             output.resize(target, 0.0);
         }
 
-        const double input_rms = root_mean_square(wave);
-        const double output_rms = root_mean_square(output);
+        const double input_rms = RootMeanSquare(wave);
+        const double output_rms = RootMeanSquare(output);
         if (output_rms > 1e-9 && input_rms > 1e-9) {
             const double gain = std::clamp(input_rms / output_rms, 0.05, 20.0);
             for (double &value: output) {
@@ -107,7 +92,7 @@ namespace lessampler {
         }
 
         if (sample_rate != spec.sample_rate) {
-            output = MelSpectrogram::Resample(output, spec.sample_rate, sample_rate);
+            output = Resample(output, spec.sample_rate, sample_rate);
         }
 
         if (output.size() > samples.size()) {

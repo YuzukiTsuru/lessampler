@@ -4,13 +4,10 @@ add_library(SynthesisWorld
         WorldBackend.cpp
         WorldBackend.h
         WorldModel.h
-        WorldModelBuilder.cpp
-        WorldModelBuilder.h
         WorldModelCache.cpp
         WorldModelCache.h
         WorldModelStore.cpp
         WorldModelStore.h
-        WorldPara.h
         WorldSynthesizer.cpp
         WorldSynthesizer.h
         WorldTransform.cpp

@@ -20,21 +20,23 @@
 #include <string_view>
 #include <vector>
 
+#include "Assembly/Mixer.h"
+#include "Audio/AudioInfo.h"
 #include "Audio/Dsp/MasterChain.h"
 #include "Audio/SampleSource.h"
 #include "Audio/WavFile.h"
 #include "Config/ConfigLoader.h"
-#include "Audio/AudioInfo.h"
 #include "Core/Error.h"
 #include "Core/Log.h"
 #include "Core/Timer.h"
 #include "Engine/RenderEngine.h"
 #include "Engine/VoicebankModeler.h"
 #include "Host/Resampler/NoteParamsBuilder.h"
-#include "Assembly/Mixer.h"
+#include "Host/Resampler/ResamplerProtocol.h"
 #include "Host/Wavtool/WavtoolPlan.h"
 #include "Host/Wavtool/WavtoolProtocol.h"
 #include "Pitch/F0EstimatorFactory.h"
+#include "Synthesis/SongRenderer.h"
 #include "Synthesis/VocoderBackend.h"
 
 #include "lessconfig.h"
@@ -89,6 +91,15 @@ namespace lessampler {
         LOG_DEBUG << "exec path: " + exec_path_.string();
     }
 
+    std::vector<std::string_view> Application::arguments() const {
+        std::vector<std::string_view> result;
+        result.reserve(static_cast<std::size_t>(argc_));
+        for (int i = 0; i < argc_; ++i) {
+            result.emplace_back(argv_[i] == nullptr ? "" : argv_[i]);
+        }
+        return result;
+    }
+
     void Application::load_config() {
         ConfigLoader loader(exec_path_);
         configure_ = loader.GetConfig();
@@ -118,7 +129,7 @@ namespace lessampler {
                   << color::bright_cyan << rule << color::reset << '\n'
                   << color::dim << std::format(" Built by: {} ({})", compiler_label(), std::format("{} {}", platform_label(), architecture_label()))
                   << color::reset << '\n'
-                  << color::dim << std::format(" Backends: {}", backend::AvailableVocoderBackends())
+                  << color::dim << std::format(" Backends: {}", AvailableVocoderBackends())
                   << color::reset << '\n'
                   << color::dim << std::format(" F0 estimators: {}", AvailableF0Estimators())
                   << color::reset << '\n'
@@ -163,7 +174,7 @@ namespace lessampler {
         }
         if (first == "--plan") {
             if (argc_ != 3) {
-                wavtool::WavtoolProtocol::PrintUsage(std::cerr);
+                WavtoolProtocol::PrintUsage(std::cerr);
                 return Command::wavtool_usage;
             }
             return Command::wavtool_plan;
@@ -178,7 +189,7 @@ namespace lessampler {
                 show_usage();
                 return Command::usage;
             }
-            if (!backend::NeuralPolishAvailable()) {
+            if (!SongRendererAvailable()) {
                 throw parameter_error("--polish is unavailable: the neural backend is not enabled in this build");
             }
             return Command::polish;
@@ -195,7 +206,7 @@ namespace lessampler {
                 show_usage();
                 return Command::usage;
             }
-            if (!backend::NeuralFeatureAssemblyAvailable()) {
+            if (!SongRendererAvailable()) {
                 throw parameter_error("--feature-plan is unavailable: the neural backend is not enabled in this build");
             }
             return Command::feature_plan;
@@ -225,7 +236,7 @@ namespace lessampler {
 
         if (!std::filesystem::exists(argv_[1])) {
             // UTAU uses missing files such as x.wav for rests.
-            render_blank(argc_, argv_);
+            render_blank();
             LOG_OK << "All Process Done: " + timer.EndTimer();
             return;
         }
@@ -235,52 +246,45 @@ namespace lessampler {
 
         RenderEngine engine(configure_);
         const auto effective = engine.configs().Resolve(input_path_);
-        Shine shine(argc_, argv_, source.audio_info(effective.audio_model_frame_period), Shine::SHINE_MODE::UTAU);
-        const auto params = shine.GetShine();
+        const auto params = BuildNoteParams(ResamplerProtocol::Parse(arguments()),
+                                            source.audio_info(effective.audio_model_frame_period));
 
         timer.SetTimer();
         auto result = engine.Render(source, params);
         LOG_INFO << timer.GetTimer("Render: ");
 
         timer.SetTimer();
-        WavIO::WriteWav(params.output_file_name, result.samples, result.fs);
+        WavFile::WriteMono(params.output_file_name, result.samples, result.sample_rate);
         LOG_EVAL << timer.GetTimer("Write WAV: ");
 
         LOG_OK << "All Process Done: " + timer.EndTimer();
     }
 
-    void Application::render_blank(int argc, char **argv) {
+    void Application::render_blank() {
         LOG_WARN << "No Audio File input. Generate Blank Audio";
-        Shine shine(argc, argv, Shine::SHINE_MODE::UTAU);
-        const auto params = shine.GetShine();
+        const auto params = ResamplerProtocol::Parse(arguments());
         const auto sample_count = static_cast<std::size_t>(params.required_length * 0.001 * kBlankSampleRate) + 1;
         const std::vector<double> blank(sample_count, 0.0);
-        WavIO::WriteWav(params.output_file_name, blank, kBlankSampleRate);
+        WavFile::WriteMono(params.output_file_name, blank, kBlankSampleRate);
     }
 
     int Application::run_wavtool() {
         try {
-            std::vector<std::string_view> args;
-            args.reserve(static_cast<std::size_t>(argc_));
-            for (int i = 0; i < argc_; ++i) {
-                args.emplace_back(argv_[i] == nullptr ? "" : argv_[i]);
-            }
-
-            const auto request = wavtool::WavtoolProtocol::Parse(args);
+            const auto request = WavtoolProtocol::Parse(arguments());
 
             int sample_rate = kBlankSampleRate;
             int channels = 1;
             if (std::filesystem::exists(request.input)) {
-                const auto info = WavIO::ProbeWav(request.input);
+                const auto info = WavFile::Probe(request.input);
                 sample_rate = info.sample_rate;
                 channels = info.channels;
             }
 
-            auto output = wavtool::WavAssembly::LoadOrCreate(request.output, sample_rate, channels);
-            wavtool::WavAssembly::AppendRelative(output,
-                                                 wavtool::WavSegment{request.input, request.skip_ms, request.length_ms, request.envelope},
-                                                 request.overlap_ms);
-            wavtool::WavAssembly::Write(output, request.output);
+            auto output = Mixer::LoadOrCreate(request.output, sample_rate, channels);
+            Mixer::AppendRelative(output,
+                                  MixSegment{request.input, request.skip_ms, request.length_ms, request.envelope},
+                                  request.overlap_ms);
+            Mixer::Write(output, request.output);
             return 0;
         } catch (const std::exception &error) {
             std::cerr << error.what() << '\n';
@@ -290,8 +294,8 @@ namespace lessampler {
 
     int Application::run_wavtool_plan() {
         try {
-            const auto plan = wavtool::WavtoolPlan::Parse(std::filesystem::path(argv_[2]));
-            wavtool::WavtoolPlan::Run(plan);
+            const auto plan = WavtoolPlan::Parse(std::filesystem::path(argv_[2]));
+            WavtoolPlan::Run(plan);
             return 0;
         } catch (const std::exception &error) {
             std::cerr << error.what() << '\n';
@@ -307,18 +311,18 @@ namespace lessampler {
 
     void Application::polish_audio() {
         Timer timer;
-        const WavData input = WavIO::ReadWav(argv_[2]);
+        const AudioBuffer input = WavFile::ReadMono(argv_[2]);
         timer.SetTimer();
-        auto result = backend::PolishWaveform(input.samples, input.sample_rate, configure_);
+        auto result = PolishSong(input.samples, input.sample_rate, configure_);
         LOG_INFO << timer.GetTimer("Neural polish: ");
         const std::string master = argc_ >= 5 ? std::string(argv_[4]) : configure_.master_preset;
-        MasterChain::Process(result.samples, result.fs, 1, CreateMasterOptions(master));
-        WavIO::WriteWav(argv_[3], result.samples, result.fs);
+        MasterChain::Process(result.samples, result.sample_rate, 1, CreateMasterOptions(master));
+        WavFile::WriteMono(argv_[3], result.samples, result.sample_rate);
         LOG_OK << "Polished " + std::string(argv_[2]) + " -> " + std::string(argv_[3]);
     }
 
     void Application::f0_dump() {
-        const WavData input = WavIO::ReadWav(argv_[2]);
+        const AudioBuffer input = WavFile::ReadMono(argv_[2]);
         const auto resolved = ResolveF0EstimatorConfig(configure_, configure_.vocoder);
         auto estimator = CreateF0Estimator(resolved.f0_estimator, resolved);
         const auto track = estimator->Estimate(input.samples, input.sample_rate, resolved);
@@ -342,22 +346,16 @@ namespace lessampler {
     }
 
     void Application::feature_plan() {
-        const auto plan = wavtool::WavtoolPlan::Parse(argv_[2]);
-        std::vector<FeatureSegment> segments;
-        segments.reserve(plan.notes.size());
-        for (const auto &note: plan.notes) {
-            segments.push_back(FeatureSegment{note.input, note.position_ms, note.skip_ms,
-                                              note.length_ms, note.envelope});
-        }
+        const auto plan = WavtoolPlan::Parse(argv_[2]);
         if (!plan.output.parent_path().empty()) {
             std::filesystem::create_directories(plan.output.parent_path());
         }
         Timer timer;
         const int sample_rate = plan.sample_rate > 0 ? plan.sample_rate : 44100;
-        auto result = backend::AssembleFeatureTimeline(segments, sample_rate, plan.peak_normalize, configure_);
+        auto result = RenderTimeline(plan.notes, sample_rate, plan.peak_normalize, configure_);
         LOG_INFO << timer.GetTimer("Feature assembly: ");
         MasterChain::Process(result.samples, result.sample_rate, 1, CreateMasterOptions(plan.master));
-        WavIO::WriteWav(plan.output, result.samples, result.sample_rate);
+        WavFile::WriteMono(plan.output, result.samples, result.sample_rate);
         LOG_OK << "Feature assembly written to " + plan.output.string();
     }
 

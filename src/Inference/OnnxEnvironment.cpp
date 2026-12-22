@@ -19,4 +19,14 @@ namespace lessampler {
         return environment;
     }
 
+    Ort::SessionOptions MakeSessionOptions(int threads) {
+        Ort::SessionOptions options;
+        if (threads > 0) {
+            options.SetIntraOpNumThreads(threads);
+        }
+        options.SetInterOpNumThreads(1);
+        options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+        return options;
+    }
+
 }// namespace lessampler

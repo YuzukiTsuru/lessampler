@@ -1,6 +1,8 @@
 lessampler_setup_onnxruntime()
 
 add_library(Inference
+        ModelCache.cpp
+        ModelCache.h
         OnnxEnvironment.cpp
         OnnxEnvironment.h
 )

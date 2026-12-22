@@ -16,8 +16,8 @@
 #include <optional>
 #include <span>
 
-#include "Audio/WavFile.h"
 #include "Audio/AudioInfo.h"
+#include "Audio/WavFile.h"
 #include "Core/SourceFingerprint.h"
 
 namespace lessampler {
@@ -48,7 +48,7 @@ namespace lessampler {
         WavInfo info_;
         SourceFingerprint fingerprint_;
         mutable std::mutex mutex_;
-        mutable std::optional<WavData> pcm_;
+        mutable std::optional<AudioBuffer> pcm_;
     };
 
 }// namespace lessampler

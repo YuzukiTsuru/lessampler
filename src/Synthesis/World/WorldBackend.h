@@ -17,11 +17,7 @@
 
 namespace lessampler {
 
-    namespace backend {
-
-        [[nodiscard]] std::unique_ptr<VocoderBackend> CreateWorldBackend();
-
-    }// namespace backend
+    [[nodiscard]] std::unique_ptr<VocoderBackend> CreateWorldBackend();
 
 }// namespace lessampler
 

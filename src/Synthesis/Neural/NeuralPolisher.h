@@ -14,14 +14,10 @@
 #include <span>
 #include <vector>
 
+#include "Audio/AudioBuffer.h"
 #include "Config/Config.h"
 
 namespace lessampler {
-
-    struct NeuralPolishResult {
-        std::vector<double> samples;
-        int sample_rate = 0;
-    };
 
     /*
  * Re-render an assembled song through the NHVSing-compatible vocoder.
@@ -31,8 +27,8 @@ namespace lessampler {
  * generates one continuous waveform. Notes that were rendered by separate
  * processes no longer reset phase at every boundary.
  */
-    [[nodiscard]] NeuralPolishResult PolishWithNeural(std::span<const double> samples, int sample_rate,
-                                                      const Config &configure);
+    [[nodiscard]] AudioBuffer PolishWithNeural(std::span<const double> samples, int sample_rate,
+                                               const Config &configure);
 
 }// namespace lessampler
 

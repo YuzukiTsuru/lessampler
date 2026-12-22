@@ -17,17 +17,16 @@
 #include "Audio/PeakNormalizer.h"
 #include "Core/Log.h"
 #include "Pitch/F0EstimatorFactory.h"
-#include "Synthesis/World/WorldModelBuilder.h"
+#include "Synthesis/World/WorldAnalyzer.h"
 #include "Synthesis/World/WorldModelCache.h"
 
 namespace lessampler {
 
     WorldModel LoadOrBuildWorldModel(const SampleSource &source, const Config &configure, int max_workers) {
         const auto resolved = ResolveF0EstimatorConfig(configure, configure.vocoder);
-        WorldModelCache cache(source.path());
-        if (cache.CheckAudioModel(resolved)) {
+        if (WorldCacheIsCurrent(source.path(), resolved)) {
             try {
-                return cache.ReadAudioModel(resolved);
+                return LoadWorldCache(source.path(), resolved);
             } catch (const std::exception &error) {
                 LOG_WARN << "Cannot read WORLD model cache, rebuilding: " + std::string(error.what());
             }
@@ -37,14 +36,13 @@ namespace lessampler {
         std::vector<double> amplified;
         if (resolved.model_amp != 0.0) {
             amplified.assign(samples.begin(), samples.end());
-            AutoAMP::ApplyInPlace(amplified, resolved.model_amp);
+            NormalizePeak(amplified, resolved.model_amp);
             samples = amplified;
         }
 
-        auto model = BuildWorldModel(samples, source.info().sample_rate, resolved, max_workers);
+        auto model = AnalyzeWorld(samples, source.info().sample_rate, resolved, max_workers);
         try {
-            WorldModelCache writer(source.path(), model, resolved);
-            writer.SaveAudioModel();
+            SaveWorldCache(source.path(), model, resolved);
         } catch (const std::exception &error) {
             LOG_WARN << "Cannot save WORLD model cache: " + std::string(error.what());
         }

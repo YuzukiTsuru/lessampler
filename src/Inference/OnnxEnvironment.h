@@ -13,7 +13,8 @@
 
 namespace Ort {
     struct Env;
-}
+    struct SessionOptions;
+}// namespace Ort
 
 namespace lessampler {
 
@@ -22,6 +23,9 @@ namespace lessampler {
      * the RMVPE F0 estimator.
      */
     [[nodiscard]] Ort::Env &OnnxEnvironment();
+
+    // Fully optimized CPU session; zero threads lets ONNX Runtime choose.
+    [[nodiscard]] Ort::SessionOptions MakeSessionOptions(int threads);
 
 }// namespace lessampler
 

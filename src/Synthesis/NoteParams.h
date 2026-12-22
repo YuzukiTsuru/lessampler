@@ -8,63 +8,42 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-//
-// Created by gloom on 2022/5/30.
-//
-
 #ifndef LESSAMPLER_SYNTHESIS_NOTEPARAMS_H
 #define LESSAMPLER_SYNTHESIS_NOTEPARAMS_H
 
-#include <iostream>
+#include <string>
 #include <vector>
 
 #include "Core/VoiceStyle.h"
 
 namespace lessampler {
 
-    class RenderParams {
-    public:
-        // Basic Transformation Parameters
-        std::string input_file_name = {};
-        std::string output_file_name = {};
-        int time_percent = 0;
-        double velocity = 0.0;
+    /*
+     * Everything a backend needs to render one note. Times are milliseconds;
+     * BuildNoteParams() derives them from the host's arguments.
+     */
+    struct NoteParams {
+        std::string output_file_name;
+
+        // Time map: the fixed part plays at velocity, the rest is stretched.
         double offset = 0.0;
+        double velocity = 0.0;
         double required_length = 0.0;
-        int required_frame = 0;
-        double first_half_fixed_part = 0.0;
-        double last_unused_part = 0.0;
-        double volumes = 1.0;
-        int modulation = 0;
-        double wave_length = 0.0;
-        double pre_cross_length = 0.0;
+        double fixed_length = 0.0;
         double base_length = 0.0;
-        double cross_length = 0.0;
-        double stretch_length = 0.0;
+        double stretch_ratio = 0.0;
         int output_samples = 0;
-        double scale_num = 0.0;
-        int tempo_num = 0;
+        int required_frame = 0;
 
-    public:
-        // Pitch sections
-        std::vector<int> pitch_bend = {};
-        int pitch_length = 0;
+        // Pitch: target frequency, bend in cents every pitch_step samples, and
+        // how much of the source contour to keep in percent.
+        double target_f0 = 0.0;
+        std::vector<int> pitch_bend;
         int pitch_step = 256;
+        int modulation = 0;
 
-    public:
-        // Options
-        bool is_custom_pitch = false;
-        bool is_gender = false;
-        bool is_breath = false;
-        bool is_opening = false;
+        double volume = 1.0;
 
-    public:
-        // option data
-        double gender_value = 0.0;
-        double breath_value = 0.0;
-        double opening = 0.0;
-
-    public:
         // Synthesis-only voice color. Not part of the analysis cache key.
         VoiceStyle style;
     };

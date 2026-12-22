@@ -33,19 +33,17 @@ int main() {
     std::filesystem::create_directories(root);
 
     const auto wav_path = root / "source.wav";
-    WavIO::WriteWav(wav_path, std::vector<double>(1000, 0.1), 44100);
+    WavFile::WriteMono(wav_path, std::vector<double>(1000, 0.1), 44100);
 
     Config configure;
     const auto model = make_model();
 
-    WorldModelCache writer(wav_path, model, configure);
-    writer.SaveAudioModel();
+    SaveWorldCache(wav_path, model, configure);
     CHECK(std::filesystem::exists(root / "source.lessaudio"));
 
-    WorldModelCache reader(wav_path);
-    CHECK(reader.CheckAudioModel(configure));
+    CHECK(WorldCacheIsCurrent(wav_path, configure));
 
-    const auto &read = reader.ReadAudioModel(configure);
+    const auto read = LoadWorldCache(wav_path, configure);
     CHECK_EQ(read.fs, model.fs);
     CHECK_NEAR(read.frame_period, model.frame_period, 1e-12);
     CHECK_EQ(read.fft_size, model.fft_size);
@@ -65,13 +63,13 @@ int main() {
     auto changed = configure;
     changed.custom_fft_size = true;
     changed.fft_size = 2048;
-    CHECK(!reader.CheckAudioModel(changed));
+    CHECK(!WorldCacheIsCurrent(wav_path, changed));
 
-    WavIO::WriteWav(wav_path, std::vector<double>(2000, 0.2), 44100);
-    CHECK(!reader.CheckAudioModel(configure));
+    WavFile::WriteMono(wav_path, std::vector<double>(2000, 0.2), 44100);
+    CHECK(!WorldCacheIsCurrent(wav_path, configure));
     bool rejected_source_change = false;
     try {
-        static_cast<void>(reader.ReadAudioModel(configure));
+        static_cast<void>(LoadWorldCache(wav_path, configure));
     } catch (const std::exception &) {
         rejected_source_change = true;
     }

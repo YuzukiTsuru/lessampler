@@ -18,7 +18,7 @@
 
 #include "Assembly/Envelope.h"
 
-namespace lessampler::wavtool {
+namespace lessampler {
 
     struct WavtoolRequest {
         std::filesystem::path output;
@@ -49,6 +49,6 @@ namespace lessampler::wavtool {
         static void PrintUsage(std::ostream &stream);
     };
 
-}// namespace lessampler::wavtool
+}// namespace lessampler
 
 #endif//LESSAMPLER_HOST_WAVTOOL_WAVTOOLPROTOCOL_H

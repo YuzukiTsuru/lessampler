@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "Config/Config.h"
-#include "Synthesis/World/WorldModelBuilder.h"
+#include "Synthesis/World/WorldAnalyzer.h"
 
 using namespace lessampler;
 
@@ -21,7 +21,7 @@ int main() {
 
     Config configure;
     configure.f0_estimator = F0EstimatorKind::dio;
-    const auto model = BuildWorldModel(samples, fs, configure);
+    const auto model = AnalyzeWorld(samples, fs, configure);
 
     CHECK_EQ(model.fs, fs);
     CHECK_EQ(model.x_length, samples.size());

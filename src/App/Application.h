@@ -12,6 +12,8 @@
 #define LESSAMPLER_APP_APPLICATION_H
 
 #include <filesystem>
+#include <string_view>
+#include <vector>
 
 #include "Config/Config.h"
 
@@ -45,11 +47,13 @@ namespace lessampler {
 
         [[nodiscard]] Command parse_args() const;
 
+        [[nodiscard]] std::vector<std::string_view> arguments() const;
+
         void load_config();
 
         void render_note();
 
-        static void render_blank(int argc, char **argv);
+        void render_blank();
 
         int run_wavtool();
 

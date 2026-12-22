@@ -19,8 +19,9 @@
 
 #include <world/fft.h>
 
-#include "Core/Error.h"
+#include "Audio/Level.h"
 #include "Audio/Resample.h"
+#include "Core/Error.h"
 
 namespace lessampler {
 
@@ -81,29 +82,6 @@ namespace lessampler {
             return padded;
         }
 
-        double active_rms(const std::vector<double> &samples) {
-            constexpr double threshold = 0.01;// -40 dB
-            std::size_t active = 0;
-            double sum = 0.0;
-            for (double value: samples) {
-                if (std::abs(value) > threshold) {
-                    sum += value * value;
-                    ++active;
-                }
-            }
-
-            const auto minimum_active = std::max<std::size_t>(1, samples.size() / 100);
-            if (active >= minimum_active) {
-                return std::sqrt(sum / static_cast<double>(active));
-            }
-
-            double total = 0.0;
-            for (double value: samples) {
-                total += value * value;
-            }
-            return samples.empty() ? 0.0 : std::sqrt(total / static_cast<double>(samples.size()));
-        }
-
     }// namespace
 
     MelSpectrogram::MelSpectrogram(NeuralVocoderSpec spec) : spec_(std::move(spec)) {
@@ -162,10 +140,6 @@ namespace lessampler {
         }
     }
 
-    std::vector<double> MelSpectrogram::Resample(std::span<const double> samples, int from_rate, int to_rate) {
-        return lessampler::Resample(samples, from_rate, to_rate);
-    }
-
     std::vector<float> MelSpectrogram::Extract(std::span<const double> samples, int source_rate,
                                                double target_rms) const {
         if (source_rate <= 0) {
@@ -173,7 +147,7 @@ namespace lessampler {
         }
 
         std::vector<double> audio = Resample(samples, source_rate, spec_.sample_rate);
-        const double rms = active_rms(audio);
+        const double rms = ActiveRms(audio, audio.size() / 100);
         if (spec_.normalize_mel && rms > 1e-6 && target_rms > 0.0) {
             const double scale = target_rms / rms;
             for (double &value: audio) {

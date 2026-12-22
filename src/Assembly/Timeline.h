@@ -12,28 +12,22 @@
 #define LESSAMPLER_ASSEMBLY_TIMELINE_H
 
 #include <filesystem>
-#include <vector>
 
 #include "Assembly/Envelope.h"
 
 namespace lessampler {
 
     /*
- * One note segment on the feature timeline. position_ms is the absolute
- * placement of the used segment; skip_ms/length_ms select it from the note
- * WAV, exactly like the wavtool plan.
- */
-    struct FeatureSegment {
+     * One rendered note on the song timeline. length_ms of input, starting at
+     * skip_ms, is placed at position_ms and shaped by the envelope. A missing
+     * input file is silence.
+     */
+    struct TimelineNote {
         std::filesystem::path input;
         double position_ms = 0.0;
         double skip_ms = 0.0;
         double length_ms = 0.0;
         Envelope envelope;
-    };
-
-    struct FeatureAssembleResult {
-        std::vector<double> samples;
-        int sample_rate = 0;
     };
 
 }// namespace lessampler

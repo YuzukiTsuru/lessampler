@@ -12,14 +12,10 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cstdint>
 #include <format>
-#include <mutex>
 #include <string>
 #include <string_view>
-#include <system_error>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -27,23 +23,16 @@
 
 #include "Core/Error.h"
 #include "Core/Log.h"
+#include "Core/Text.h"
+#include "Inference/ModelCache.h"
 #include "Inference/OnnxEnvironment.h"
 
 namespace lessampler {
 
     namespace {
 
-        std::string canonical_key(const std::filesystem::path &path) {
-            std::error_code error;
-            const auto absolute = std::filesystem::weakly_canonical(path, error);
-            return error ? path.lexically_normal().string() : absolute.string();
-        }
-
         std::string lower(std::string_view text) {
-            std::string value(text);
-            std::ranges::transform(value, value.begin(), [](unsigned char c) {
-                return static_cast<char>(std::tolower(c));
-            });
+            const std::string value = ToLower(text);
             return value;
         }
 
@@ -68,18 +57,8 @@ namespace lessampler {
         bool direct_f0 = false;
 
         Impl(const std::filesystem::path &path, int threads)
-            : session(OnnxEnvironment(), path.c_str(), make_options(threads)), model_path(path) {
+            : session(OnnxEnvironment(), path.c_str(), MakeSessionOptions(threads)), model_path(path) {
             collect_names();
-        }
-
-        static Ort::SessionOptions make_options(int threads) {
-            Ort::SessionOptions options;
-            if (threads > 0) {
-                options.SetIntraOpNumThreads(threads);
-            }
-            options.SetInterOpNumThreads(1);
-            options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-            return options;
         }
 
         void collect_names() {
@@ -430,28 +409,8 @@ namespace lessampler {
             throw parameter_error(std::format("RMVPE model not found: {}", path.string()));
         }
 
-        std::error_code error;
-        const auto size = std::filesystem::file_size(path, error);
-        error.clear();
-        const auto mtime = std::filesystem::last_write_time(path, error);
-
-        std::string key = canonical_key(path) + "|" + std::to_string(threads) + "|rmvpe-v1";
-        if (!error) {
-            key += "|" + std::to_string(size);
-            key += "|" + std::to_string(mtime.time_since_epoch().count());
-        }
-
-        static std::mutex mutex;
-        static std::unordered_map<std::string, std::shared_ptr<RmvpeModel>> cache;
-
-        std::lock_guard<std::mutex> lock(mutex);
-        if (const auto iterator = cache.find(key); iterator != cache.end()) {
-            return iterator->second;
-        }
-
-        auto model = RmvpeModel::Load(path, threads);
-        cache.emplace(key, model);
-        return model;
+        static ModelCache<RmvpeModel> cache;
+        return cache.Get(ModelKey(path, threads, "rmvpe-v1"), [&] { return RmvpeModel::Load(path, threads); });
     }
 
 }// namespace lessampler

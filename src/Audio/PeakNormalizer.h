@@ -15,19 +15,11 @@
 
 namespace lessampler {
 
-    class AutoAMP {
-    public:
-        /*
-     * Normalize and clamp the samples in place. No temporary buffer is allocated.
+    /*
+     * Scale the loudest sample to 0.5 * volume in place, clamp to [-1, 1] and
+     * replace NaN with zero. Silence stays silent.
      */
-        static void ApplyInPlace(std::span<double> samples, double volume);
-
-        [[nodiscard]] static double MaxAmplitude(std::span<const double> samples);
-
-    private:
-        static constexpr double MaxValue = 1.0;
-        static constexpr double MinValue = -1.0;
-    };
+    void NormalizePeak(std::span<double> samples, double volume);
 
 }// namespace lessampler
 

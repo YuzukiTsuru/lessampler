@@ -8,26 +8,19 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_SYNTHESIS_WORLD_WORLDPARA_H
-#define LESSAMPLER_SYNTHESIS_WORLD_WORLDPARA_H
+#ifndef LESSAMPLER_CORE_UNITS_H
+#define LESSAMPLER_CORE_UNITS_H
 
-#include <vector>
-
-#include "Core/Matrix.h"
+#include <cstdint>
 
 namespace lessampler {
 
-    struct WorldPara {
-        double frame_period = 5.0;
-        int fs = 0;
-        int fft_size = 0;
-
-        std::vector<double> f0;
-        std::vector<double> time_axis;
-        Matrix spectrogram;
-        Matrix aperiodicity;
-    };
+    /*
+     * Rounded sample count for a duration. Negative durations are zero; a
+     * non-finite duration throws parameter_error.
+     */
+    [[nodiscard]] std::int64_t MillisecondsToSamples(double milliseconds, int sample_rate);
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_SYNTHESIS_WORLD_WORLDPARA_H
+#endif//LESSAMPLER_CORE_UNITS_H

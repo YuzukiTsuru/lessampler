@@ -23,35 +23,12 @@
 #include "Core/Error.h"
 #include "Core/Log.h"
 #include "Core/MasterPresetKind.h"
+#include "Core/Text.h"
 #include "lessconfig.h"
 
 namespace lessampler {
 
     namespace {
-
-        std::string_view trim(std::string_view value) {
-            while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front()))) {
-                value.remove_prefix(1);
-            }
-            while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back()))) {
-                value.remove_suffix(1);
-            }
-            return value;
-        }
-
-        std::string toml_quote(std::string_view value) {
-            std::string result;
-            result.reserve(value.size() + 2);
-            result.push_back('"');
-            for (char c: value) {
-                if (c == '\\' || c == '"') {
-                    result.push_back('\\');
-                }
-                result.push_back(c);
-            }
-            result.push_back('"');
-            return result;
-        }
 
         [[noreturn]] void invalid_value(std::string_view section, std::string_view key, std::string_view reason) {
             throw parameter_error(std::format("{}.{}: {}", section, key, reason));
@@ -434,7 +411,7 @@ default = {}            # natural / clear / cry / growl
 amount = {}
 morph_ms = {}
 )",
-                           toml_quote(configure.version),
+                           TomlQuote(configure.version),
                            configure.debug_mode,
                            VocoderKindName(configure.vocoder),
                            configure.audio_model_frame_period,
@@ -446,16 +423,16 @@ morph_ms = {}
                            configure.f0_ceil,
                            configure.f0_cheap_trick_floor,
                            configure.f0_allow_range,
-                           toml_quote(configure.f0_neural_model_path),
+                           TomlQuote(configure.f0_neural_model_path),
                            configure.f0_neural_threads,
                            configure.f0_neural_threshold,
                            configure.f0_neural_floor,
                            configure.f0_neural_ceil,
                            configure.ap_threshold,
-                           toml_quote(NeuralFrontendKindName(configure.neural_frontend)),
+                           TomlQuote(NeuralFrontendKindName(configure.neural_frontend)),
                            configure.neural_source_hop,
-                           toml_quote(configure.neural_spec.preset),
-                           toml_quote(configure.neural_model_path),
+                           TomlQuote(configure.neural_spec.preset),
+                           TomlQuote(configure.neural_model_path),
                            configure.neural_threads,
                            configure.neural_target_rms,
                            configure.neural_spec.sample_rate,
@@ -464,21 +441,21 @@ morph_ms = {}
                            configure.neural_spec.mel_bins,
                            configure.neural_spec.mel_fmin,
                            configure.neural_spec.mel_fmax,
-                           toml_quote(NeuralVocoderSpec::mel_base_name(configure.neural_spec.mel_base)),
-                           toml_quote(NeuralVocoderSpec::mel_scale_name(configure.neural_spec.mel_scale)),
-                           toml_quote(NeuralVocoderSpec::mel_layout_name(configure.neural_spec.mel_layout)),
+                           TomlQuote(NeuralVocoderSpec::mel_base_name(configure.neural_spec.mel_base)),
+                           TomlQuote(NeuralVocoderSpec::mel_scale_name(configure.neural_spec.mel_scale)),
+                           TomlQuote(NeuralVocoderSpec::mel_layout_name(configure.neural_spec.mel_layout)),
                            configure.neural_spec.has_f0,
                            configure.neural_spec.has_uv,
                            configure.neural_spec.pitch_controllable,
                            configure.neural_spec.normalize_mel,
                            configure.neural_spec.f0_min,
                            configure.neural_spec.f0_max,
-                           toml_quote(configure.neural_spec.mel_input),
-                           toml_quote(configure.neural_spec.f0_input),
-                           toml_quote(configure.neural_spec.uv_input),
-                           toml_quote(configure.neural_spec.waveform_output),
-                           toml_quote(configure.master_preset),
-                           toml_quote(VoiceStyleKindName(configure.style_default)),
+                           TomlQuote(configure.neural_spec.mel_input),
+                           TomlQuote(configure.neural_spec.f0_input),
+                           TomlQuote(configure.neural_spec.uv_input),
+                           TomlQuote(configure.neural_spec.waveform_output),
+                           TomlQuote(configure.master_preset),
+                           TomlQuote(VoiceStyleKindName(configure.style_default)),
                            configure.style_amount,
                            configure.style_morph_ms);
     }
@@ -555,7 +532,7 @@ default = {}
 amount = {}
 morph_ms = {}
 )",
-                           toml_quote(configure.version),
+                           TomlQuote(configure.version),
                            configure.debug_mode,
                            VocoderKindName(configure.vocoder),
                            configure.audio_model_frame_period,
@@ -568,16 +545,16 @@ morph_ms = {}
                            configure.f0_ceil,
                            configure.f0_cheap_trick_floor,
                            configure.f0_allow_range,
-                           toml_quote(configure.f0_neural_model_path),
+                           TomlQuote(configure.f0_neural_model_path),
                            configure.f0_neural_threads,
                            configure.f0_neural_threshold,
                            configure.f0_neural_floor,
                            configure.f0_neural_ceil,
                            configure.ap_threshold,
-                           toml_quote(NeuralFrontendKindName(configure.neural_frontend)),
+                           TomlQuote(NeuralFrontendKindName(configure.neural_frontend)),
                            configure.neural_source_hop,
-                           toml_quote(configure.neural_spec.preset),
-                           toml_quote(configure.neural_model_path),
+                           TomlQuote(configure.neural_spec.preset),
+                           TomlQuote(configure.neural_model_path),
                            configure.neural_threads,
                            configure.neural_target_rms,
                            configure.neural_spec.sample_rate,
@@ -586,21 +563,21 @@ morph_ms = {}
                            configure.neural_spec.mel_bins,
                            configure.neural_spec.mel_fmin,
                            configure.neural_spec.mel_fmax,
-                           toml_quote(NeuralVocoderSpec::mel_base_name(configure.neural_spec.mel_base)),
-                           toml_quote(NeuralVocoderSpec::mel_scale_name(configure.neural_spec.mel_scale)),
-                           toml_quote(NeuralVocoderSpec::mel_layout_name(configure.neural_spec.mel_layout)),
+                           TomlQuote(NeuralVocoderSpec::mel_base_name(configure.neural_spec.mel_base)),
+                           TomlQuote(NeuralVocoderSpec::mel_scale_name(configure.neural_spec.mel_scale)),
+                           TomlQuote(NeuralVocoderSpec::mel_layout_name(configure.neural_spec.mel_layout)),
                            configure.neural_spec.has_f0,
                            configure.neural_spec.has_uv,
                            configure.neural_spec.pitch_controllable,
                            configure.neural_spec.normalize_mel,
                            configure.neural_spec.f0_min,
                            configure.neural_spec.f0_max,
-                           toml_quote(configure.neural_spec.mel_input),
-                           toml_quote(configure.neural_spec.f0_input),
-                           toml_quote(configure.neural_spec.uv_input),
-                           toml_quote(configure.neural_spec.waveform_output),
-                           toml_quote(configure.master_preset),
-                           toml_quote(VoiceStyleKindName(configure.style_default)),
+                           TomlQuote(configure.neural_spec.mel_input),
+                           TomlQuote(configure.neural_spec.f0_input),
+                           TomlQuote(configure.neural_spec.uv_input),
+                           TomlQuote(configure.neural_spec.waveform_output),
+                           TomlQuote(configure.master_preset),
+                           TomlQuote(VoiceStyleKindName(configure.style_default)),
                            configure.style_amount,
                            configure.style_morph_ms);
 
@@ -622,13 +599,13 @@ morph_ms = {}
             if (!value.empty() && value.back() == '\r') {
                 value.remove_suffix(1);
             }
-            value = trim(value);
+            value = Trim(value);
             if (value.empty() || value.front() == '#' || value.front() == ';') {
                 continue;
             }
 
             if (value.front() == '[' && value.back() == ']') {
-                section = std::string(trim(value.substr(1, value.size() - 2)));
+                section = std::string(Trim(value.substr(1, value.size() - 2)));
                 continue;
             }
 
@@ -637,11 +614,11 @@ morph_ms = {}
                 continue;
             }
 
-            const auto key = trim(value.substr(0, separator));
-            auto raw_value = trim(value.substr(separator + 1));
+            const auto key = Trim(value.substr(0, separator));
+            auto raw_value = Trim(value.substr(separator + 1));
             const auto comment = raw_value.find_first_of("#;");
             if (comment != std::string_view::npos) {
-                raw_value = trim(raw_value.substr(0, comment));
+                raw_value = Trim(raw_value.substr(0, comment));
             }
 
             if (section == "config") {

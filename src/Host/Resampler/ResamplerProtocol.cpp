@@ -34,92 +34,65 @@ namespace lessampler {
             return value;
         }
 
-        std::string_view argument(std::span<const std::string_view> args, std::size_t index) {
-            return index < args.size() ? args[index] : std::string_view{};
-        }
-
     }// namespace
 
-    UTAUParameterParser::UTAUParameterParser(std::span<const std::string_view> args) {
+    ResamplerArguments ResamplerProtocol::Parse(std::span<const std::string_view> args) {
         if (args.size() < 4) {
             throw parameter_error("too few arguments for the UTAU resampler protocol");
         }
 
-        utauPara.local_name = std::string(args[0]);
-        utauPara.input_file_name = std::string(args[1]);
-        utauPara.output_file_name = std::string(args[2]);
-        utauPara.scale_name = std::string(args[3]);
+        ResamplerArguments result;
+        result.input_file_name = std::string(args[1]);
+        result.output_file_name = std::string(args[2]);
 
         if (args.size() > 4) {
-            utauPara.time_percent = parse_number<int>(args[4], "time percent");
-            utauPara.velocity = std::pow(2.0, utauPara.time_percent / 100.0 - 1.0);
-        } else {
-            utauPara.velocity = 1.0;
+            const auto time_percent = parse_number<int>(args[4], "time percent");
+            result.velocity = std::pow(2.0, time_percent / 100.0 - 1.0);
         }
-
         if (args.size() > 5) {
-            utauPara.flags = std::string(args[5]);
+            result.flags = std::string(args[5]);
         }
-
         if (args.size() > 6) {
-            utauPara.offset = parse_number<double>(args[6], "offset");
+            result.offset = parse_number<double>(args[6], "offset");
         }
-
         if (args.size() > 7) {
-            utauPara.required_length = parse_number<double>(args[7], "required length");
+            result.required_length = parse_number<double>(args[7], "required length");
         }
-
         if (args.size() > 8) {
-            utauPara.first_half_fixed_part = parse_number<double>(args[8], "fixed length");
+            result.fixed_length = parse_number<double>(args[8], "fixed length");
         }
-
         if (args.size() > 9) {
-            utauPara.last_unused_part = parse_number<double>(args[9], "last unused length");
+            result.cutoff = parse_number<double>(args[9], "last unused length");
         }
-
         if (args.size() > 10) {
-            utauPara.volumes = parse_number<double>(args[10], "volume") * 0.01;
-        } else {
-            utauPara.volumes = 1.0;
+            result.volume = parse_number<double>(args[10], "volume") * 0.01;
         }
-
         if (args.size() > 11) {
-            utauPara.modulation = parse_number<int>(args[11], "modulation");
+            result.modulation = parse_number<int>(args[11], "modulation");
         }
-
         if (args.size() > 12) {
-            utauPara.tempo = std::string(args[12]);
-            std::string_view tempo = argument(args, 12);
+            std::string_view tempo = args[12];
             if (tempo.starts_with('!')) {
                 tempo.remove_prefix(1);
             }
-            if (tempo.empty()) {
-                utauPara.tempo_num = 120;
-            } else {
-                utauPara.tempo_num = static_cast<int>(std::lround(parse_number<double>(tempo, "tempo")));
-                if (utauPara.tempo_num <= 0) {
+            if (!tempo.empty()) {
+                result.tempo = static_cast<int>(std::lround(parse_number<double>(tempo, "tempo")));
+                if (result.tempo <= 0) {
                     throw parameter_error("Tempo must be greater than zero");
                 }
             }
-        } else {
-            utauPara.tempo_num = 120;
         }
-
         if (args.size() > 13) {
-            utauPara.is_custom_pitch = true;
-            utauPara.pitch = std::string(args[13]);
+            result.has_pitch_bend = true;
+            result.pitch_bend = std::string(args[13]);
         }
 
-        ScaleConvert scale_convert(utauPara.scale_name);
-        const auto scale = scale_convert.GetScaleNum();
-        if (!scale) {
-            throw parameter_error("Invalid note name '" + utauPara.scale_name + "': " + scale.error());
+        const auto frequency = NoteFrequency(args[3]);
+        if (!frequency) {
+            throw parameter_error("Invalid note name '" + std::string(args[3]) + "': " + frequency.error());
         }
-        utauPara.scale_num = *scale;
-    }
-
-    UTAUPara UTAUParameterParser::get_para() const {
-        return utauPara;
+        result.target_f0 = *frequency;
+        return result;
     }
 
 }// namespace lessampler

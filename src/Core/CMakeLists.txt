@@ -1,4 +1,6 @@
 add_library(Core
+        BinaryIO.cpp
+        BinaryIO.h
         Constants.h
         Error.h
         Log.h
@@ -6,7 +8,11 @@ add_library(Core
         Matrix.h
         SourceFingerprint.cpp
         SourceFingerprint.h
+        Text.cpp
+        Text.h
         Timer.h
+        Units.cpp
+        Units.h
         VoiceStyle.h
 )
 target_link_libraries(Core PUBLIC

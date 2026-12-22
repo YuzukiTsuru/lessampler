@@ -12,41 +12,25 @@
 #define LESSAMPLER_SYNTHESIS_WORLD_WORLDMODELCACHE_H
 
 #include <filesystem>
-#include <string_view>
 
 #include "Config/Config.h"
 #include "Synthesis/World/WorldModel.h"
 
 namespace lessampler {
 
-    class WorldModelCache {
-    public:
-        WorldModelCache(std::filesystem::path Path, const WorldModel &audioModel, Config configure);
+    // The .lessaudio file beside a sample.
+    [[nodiscard]] std::filesystem::path WorldCachePath(const std::filesystem::path &sample_path);
 
-        explicit WorldModelCache(std::filesystem::path Path);
+    /*
+     * True when the cache exists and matches the configuration and the
+     * sample. Only the header is read.
+     */
+    [[nodiscard]] bool WorldCacheIsCurrent(const std::filesystem::path &sample_path, const Config &configure);
 
-        ~WorldModelCache();
+    // Throws when the cache is missing, stale, or malformed.
+    [[nodiscard]] WorldModel LoadWorldCache(const std::filesystem::path &sample_path, const Config &configure);
 
-        [[nodiscard]] const WorldModel &GetAudioModel() const;
-
-        [[nodiscard]] bool CheckAudioModel(const Config &configure) const;
-
-        void SaveAudioModel() const;
-
-        [[nodiscard]] WorldModel ReadAudioModel(const Config &configure);
-
-    private:
-        const WorldModel *_audioModel = nullptr;
-        WorldModel _ownedModel{};
-        Config _configure{};
-        std::filesystem::path in_file_path{};
-        std::filesystem::path audio_model_file_path{};
-
-        static constexpr std::string_view audio_model_file_ext = "lessaudio";
-
-    private:
-        void GenerateFilePath();
-    };
+    void SaveWorldCache(const std::filesystem::path &sample_path, const WorldModel &model, const Config &configure);
 
 }// namespace lessampler
 

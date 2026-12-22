@@ -8,56 +8,20 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-//
-// Created by gloom on 2022/5/30.
-//
-
 #ifndef LESSAMPLER_HOST_RESAMPLER_NOTEPARAMSBUILDER_H
 #define LESSAMPLER_HOST_RESAMPLER_NOTEPARAMSBUILDER_H
 
-#include <span>
-#include <string_view>
-
-#include "Synthesis/NoteParams.h"
-
 #include "Audio/AudioInfo.h"
 #include "Host/Resampler/ResamplerArguments.h"
+#include "Synthesis/NoteParams.h"
 
 namespace lessampler {
 
-    class Shine {
-    public:
-        enum class SHINE_MODE {
-            UTAU,
-        };
-
-    public:
-        [[maybe_unused]] explicit Shine(RenderParams para);
-
-        /*
-     * Shine only for blank output
+    /*
+     * Fit the UTAU arguments to a sample and derive the render parameters.
+     * Throws parameter_error when the sample cannot satisfy the request.
      */
-        [[maybe_unused]] Shine(int argc, char *argv[], SHINE_MODE mode);
-
-        [[maybe_unused]] Shine(int argc, char *argv[], const AudioInfo &audioInfo, SHINE_MODE mode);
-
-        [[maybe_unused]] Shine(std::span<const std::string_view> args, const AudioInfo &audioInfo, SHINE_MODE mode);
-
-        ~Shine() = default;
-
-        [[nodiscard]] RenderParams GetShine() const;
-
-    private:
-        RenderParams shine_para;
-
-    private:
-        void SetShine(const UTAUPara &utau_para, const AudioInfo &audioInfo);
-
-        void SetShine(const UTAUPara &utau_para);
-
-        void DecodePitchBend(int fs, double frame_period, std::string_view pitch);
-    };
-
+    [[nodiscard]] NoteParams BuildNoteParams(const ResamplerArguments &arguments, const AudioInfo &audio);
 
 }// namespace lessampler
 

@@ -5,7 +5,6 @@ add_library(HostResampler
         NoteParamsBuilder.h
         PitchBendDecoder.cpp
         PitchBendDecoder.h
-        ResamplerArguments.cpp
         ResamplerArguments.h
         ResamplerProtocol.cpp
         ResamplerProtocol.h

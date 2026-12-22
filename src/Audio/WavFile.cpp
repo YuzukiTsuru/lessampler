@@ -43,7 +43,7 @@ namespace lessampler {
 
     }// namespace
 
-    WavInfo WavIO::ProbeWav(const std::filesystem::path &path) {
+    WavInfo WavFile::Probe(const std::filesystem::path &path) {
         SF_INFO info{};
         info.format = 0;
 
@@ -58,13 +58,12 @@ namespace lessampler {
         return WavInfo{info.samplerate, info.channels, static_cast<std::size_t>(info.frames)};
     }
 
-    WavData WavIO::ReadWav(const std::filesystem::path &path) {
-        auto frames = ReadWavFrames(path);
+    AudioBuffer WavFile::ReadMono(const std::filesystem::path &path) {
+        auto frames = ReadFrames(path);
 
         const auto channels = static_cast<std::size_t>(frames.channels);
-        WavData data;
+        AudioBuffer data;
         data.sample_rate = frames.sample_rate;
-        data.channels = frames.channels;
         data.samples.resize(frames.frames());
 
         for (std::size_t frame = 0; frame < data.samples.size(); ++frame) {
@@ -78,7 +77,7 @@ namespace lessampler {
         return data;
     }
 
-    WavFrames WavIO::ReadWavFrames(const std::filesystem::path &path) {
+    InterleavedBuffer WavFile::ReadFrames(const std::filesystem::path &path) {
         SF_INFO info{};
         info.format = 0;
 
@@ -101,14 +100,14 @@ namespace lessampler {
         }
 
         buffer.resize(static_cast<std::size_t>(read) * channels);
-        return WavFrames{std::move(buffer), info.samplerate, info.channels};
+        return InterleavedBuffer{std::move(buffer), info.samplerate, info.channels};
     }
 
-    void WavIO::WriteWav(const std::filesystem::path &path, std::span<const double> x, int fs) {
-        WriteWavFrames(path, x, fs, 1);
+    void WavFile::WriteMono(const std::filesystem::path &path, std::span<const double> x, int fs) {
+        WriteFrames(path, x, fs, 1);
     }
 
-    void WavIO::WriteWavFrames(const std::filesystem::path &path, std::span<const double> interleaved, int fs, int channels) {
+    void WavFile::WriteFrames(const std::filesystem::path &path, std::span<const double> interleaved, int fs, int channels) {
         if (fs <= 0 || channels <= 0) {
             throw audio_file_error("invalid WAV layout for " + path.string());
         }

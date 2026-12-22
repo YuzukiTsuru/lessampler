@@ -20,87 +20,40 @@
 #endif
 
 #if defined(LESSAMPLER_ENABLE_NEURAL)
-#include "Synthesis/Neural/FeatureAssembler.h"
 #include "Synthesis/Neural/NeuralBackend.h"
-#include "Synthesis/Neural/NeuralPolisher.h"
 #endif
 
 namespace lessampler {
 
-    namespace backend {
-
-        std::unique_ptr<VocoderBackend> CreateVocoderBackend(VocoderKind kind) {
-            switch (kind) {
-                case VocoderKind::world:
-                    return CreateWorldBackend();
-                case VocoderKind::llsm:
+    std::unique_ptr<VocoderBackend> CreateVocoderBackend(VocoderKind kind) {
+        switch (kind) {
+            case VocoderKind::world:
+                return CreateWorldBackend();
+            case VocoderKind::llsm:
 #if defined(LESSAMPLER_ENABLE_LLSM)
-                    return CreateLlsmBackend();
+                return CreateLlsmBackend();
 #else
-                    throw parameter_error("The LLSM backend is not enabled in this build");
+                throw parameter_error("The LLSM backend is not enabled in this build");
 #endif
-                case VocoderKind::neural:
+            case VocoderKind::neural:
 #if defined(LESSAMPLER_ENABLE_NEURAL)
-                    return CreateNeuralBackend();
+                return CreateNeuralBackend();
 #else
-                    throw parameter_error("The neural backend is not enabled in this build");
+                throw parameter_error("The neural backend is not enabled in this build");
 #endif
-            }
-            throw parameter_error("Unknown vocoder backend");
         }
+        throw parameter_error("Unknown vocoder backend");
+    }
 
-        std::string AvailableVocoderBackends() {
-            std::string backends = "world";
+    std::string AvailableVocoderBackends() {
+        std::string backends = "world";
 #if defined(LESSAMPLER_ENABLE_LLSM)
-            backends += " llsm";
+        backends += " llsm";
 #endif
 #if defined(LESSAMPLER_ENABLE_NEURAL)
-            backends += " neural";
+        backends += " neural";
 #endif
-            return backends;
-        }
-
-        bool NeuralPolishAvailable() {
-#if defined(LESSAMPLER_ENABLE_NEURAL)
-            return true;
-#else
-            return false;
-#endif
-        }
-
-        PolishResult PolishWaveform(std::span<const double> samples, int fs, const Config &configure) {
-#if defined(LESSAMPLER_ENABLE_NEURAL)
-            auto result = PolishWithNeural(samples, fs, configure);
-            return {std::move(result.samples), result.sample_rate};
-#else
-            (void) samples;
-            (void) fs;
-            (void) configure;
-            throw parameter_error("The neural backend is not enabled in this build");
-#endif
-        }
-
-        bool NeuralFeatureAssemblyAvailable() {
-#if defined(LESSAMPLER_ENABLE_NEURAL)
-            return true;
-#else
-            return false;
-#endif
-        }
-
-        FeatureAssembleResult AssembleFeatureTimeline(std::span<const FeatureSegment> segments, int sample_rate,
-                                                      double peak_limit, const Config &configure) {
-#if defined(LESSAMPLER_ENABLE_NEURAL)
-            return lessampler::AssembleFeatureTimeline(segments, sample_rate, peak_limit, configure);
-#else
-            (void) segments;
-            (void) sample_rate;
-            (void) peak_limit;
-            (void) configure;
-            throw parameter_error("The neural backend is not enabled in this build");
-#endif
-        }
-
-    }// namespace backend
+        return backends;
+    }
 
 }// namespace lessampler

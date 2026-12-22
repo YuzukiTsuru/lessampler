@@ -23,9 +23,8 @@ int main() {
 
     CHECK(std::filesystem::exists(root / "vaiueo2d.lessaudio"));
 
-    WorldModelCache reader(target);
-    CHECK(reader.CheckAudioModel(configure));
-    const auto &model = reader.ReadAudioModel(configure);
+    CHECK(WorldCacheIsCurrent(target, configure));
+    const auto model = LoadWorldCache(target, configure);
     CHECK(!model.f0.empty());
     CHECK_EQ(model.spectrogram.rows(), model.f0.size());
 

@@ -11,7 +11,7 @@
 #include "Host/Wavtool/WavtoolProtocol.h"
 
 using namespace lessampler;
-using namespace lessampler::wavtool;
+using namespace lessampler;
 
 int main() {
     const std::array<std::string_view, 16> args{

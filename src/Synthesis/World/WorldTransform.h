@@ -11,31 +11,16 @@
 #ifndef LESSAMPLER_SYNTHESIS_WORLD_WORLDTRANSFORM_H
 #define LESSAMPLER_SYNTHESIS_WORLD_WORLDTRANSFORM_H
 
-#include <span>
-
 #include "Synthesis/NoteParams.h"
 #include "Synthesis/World/WorldModel.h"
 
 namespace lessampler {
 
-    class WorldTransform {
-    public:
-        WorldTransform(const WorldModel &audioModel, RenderParams shine);
-
-        [[nodiscard]] const WorldModel &GetTransAudioModel() const;
-
-    private:
-        WorldModel transAudioModel{};
-        RenderParams shine;
-        double source_average_f0_ = 0.0;
-
-    private:
-        void PitchEqualizing(std::span<double> f0) const;
-
-        [[nodiscard]] double GetAvgFreq(std::span<const double> f0) const;
-
-        void TimeStretch(const WorldModel &audioModel, std::span<const double> f0);
-    };
+    /*
+     * Re-target an analysis to one note: UTAU time map, pitch, and the clear
+     * and cry voice colors. The result has params.required_frame frames.
+     */
+    [[nodiscard]] WorldModel TransformWorld(const WorldModel &source, const NoteParams &params);
 
 }// namespace lessampler
 

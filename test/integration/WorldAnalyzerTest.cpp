@@ -9,7 +9,7 @@
 #include "Audio/WavFile.h"
 #include "Config/Config.h"
 #include "Synthesis/World/WorldAnalyzer.h"
-#include "Synthesis/World/WorldModelBuilder.h"
+#include "Synthesis/World/WorldAnalyzer.h"
 
 using namespace lessampler;
 
@@ -62,23 +62,23 @@ namespace {
 
 int main() {
     const auto data_path = std::filesystem::path(LESSAMPLER_TEST_DATA_DIR) / "vaiueo2d.wav";
-    const auto wav = WavIO::ReadWav(data_path);
+    const auto wav = WavFile::ReadMono(data_path);
 
     Config configure;
-    const auto fixture_model = BuildWorldModel(wav.samples, wav.sample_rate, configure);
+    const auto fixture_model = AnalyzeWorld(wav.samples, wav.sample_rate, configure);
 
     check_dimensions(fixture_model, wav.sample_rate);
     CHECK(is_finite_model(fixture_model));
     CHECK(average_voiced_f0(fixture_model.f0) > 0.0);
 
     // The fixed D4C chunk partition keeps analysis reproducible in-process.
-    const auto repeated = BuildWorldModel(wav.samples, wav.sample_rate, configure);
+    const auto repeated = AnalyzeWorld(wav.samples, wav.sample_rate, configure);
     CHECK(repeated.f0 == fixture_model.f0);
     CHECK(repeated.spectrogram.values() == fixture_model.spectrogram.values());
     CHECK(repeated.aperiodicity.values() == fixture_model.aperiodicity.values());
 
     // Worker count only changes concurrency, not the fixed D4C partition.
-    const auto single_threaded = BuildWorldModel(wav.samples, wav.sample_rate, configure, 1);
+    const auto single_threaded = AnalyzeWorld(wav.samples, wav.sample_rate, configure, 1);
     CHECK(single_threaded.f0 == fixture_model.f0);
     CHECK(single_threaded.spectrogram.values() == fixture_model.spectrogram.values());
     CHECK(single_threaded.aperiodicity.values() == fixture_model.aperiodicity.values());
@@ -96,15 +96,13 @@ int main() {
         sine_config.f0_estimator = estimator;
         sine_config.f0_harvest_floor = 71.0;
         sine_config.f0_dio_floor = 71.0;
-        WorldAnalyzer module(sine, fs, sine_config);
-        auto world = module.TakeModule();
+        const auto world = AnalyzeWorld(sine, fs, sine_config);
 
         CHECK_EQ(world.fs, fs);
         CHECK_EQ(world.spectrogram.rows(), world.f0.size());
         CHECK_EQ(world.aperiodicity.rows(), world.f0.size());
         CHECK(!world.f0.empty());
         CHECK(world.fft_size > 0);
-        CHECK_EQ(world.time_axis.size(), world.f0.size());
         CHECK_NEAR(average_voiced_f0(world.f0), frequency, 20.0);
     }
 

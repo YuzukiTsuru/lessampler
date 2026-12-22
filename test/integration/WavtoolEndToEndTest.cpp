@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "Audio/Level.h"
 #include "Audio/WavFile.h"
-#include "Assembly/Mixer.h"
 #include "WavtoolEndToEndPaths.h"
 
 using namespace lessampler;
@@ -75,10 +75,10 @@ int main() {
     CHECK_EQ(run(quote(LESSAMPLER_BINARY_PATH) + " --plan " + quote(plan_path)), 0);
     REQUIRE(std::filesystem::exists(output));
 
-    const auto read = WavIO::ReadWav(output);
+    const auto read = WavFile::ReadMono(output);
     CHECK_EQ(read.sample_rate, 22050);
     CHECK(read.samples.size() == 41895);
-    const double peak = wavtool::WavAssembly::Peak(read.samples);
+    const double peak = Peak(read.samples);
     CHECK(peak > 0.01);
     CHECK(peak <= 1.0);
     CHECK(std::isfinite(peak));

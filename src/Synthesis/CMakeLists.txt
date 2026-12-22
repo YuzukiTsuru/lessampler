@@ -1,6 +1,10 @@
-# Note parameters and the backend interface; no implementation.
-add_library(SynthesisApi INTERFACE)
-target_link_libraries(SynthesisApi INTERFACE
+# Note parameters, the backend interface, and the shared UTAU time map.
+add_library(SynthesisApi
+        NoteParams.h
+        UtauTimeMap.cpp
+        UtauTimeMap.h
+)
+target_link_libraries(SynthesisApi PUBLIC
         Core
         Config
         Audio
@@ -10,7 +14,8 @@ target_link_libraries(SynthesisApi INTERFACE
 add_subdirectory(World)
 
 add_library(Synthesis
-        NoteParams.h
+        SongRenderer.cpp
+        SongRenderer.h
         VocoderBackend.cpp
         VocoderBackend.h
 )

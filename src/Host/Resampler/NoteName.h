@@ -17,17 +17,11 @@
 
 namespace lessampler {
 
-    class ScaleConvert {
-    public:
-        explicit ScaleConvert(std::string_view scale_name);
-
-        [[nodiscard]] std::expected<double, std::string> GetScaleNum() const;
-
-    private:
-        static std::expected<double, std::string> ScaleConvertToDouble(std::string_view scale_name);
-
-        std::expected<double, std::string> scale_num_;
-    };
+    /*
+     * Equal-tempered frequency of a UTAU note name such as A4 or C#5, with
+     * A4 = 440 Hz. The error describes why the name is invalid.
+     */
+    [[nodiscard]] std::expected<double, std::string> NoteFrequency(std::string_view name);
 
 }// namespace lessampler
 

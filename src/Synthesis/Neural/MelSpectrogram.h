@@ -45,13 +45,6 @@ namespace lessampler {
         [[nodiscard]] std::vector<float> ExtractPower(std::span<const double> power, std::size_t frames,
                                                       std::size_t bin_count) const;
 
-        /*
-         * Windowed-sinc resampler with a low-pass cutoff below the smaller
-         * Nyquist frequency. Used to bridge the model's sample rate.
-         */
-        [[nodiscard]] static std::vector<double> Resample(std::span<const double> samples, int from_rate,
-                                                          int to_rate);
-
     private:
         NeuralVocoderSpec spec_;
         std::vector<double> filterbank_;

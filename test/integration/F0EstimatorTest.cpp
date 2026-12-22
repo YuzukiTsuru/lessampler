@@ -14,11 +14,11 @@
 #include <world/dio.h>
 #include <world/harvest.h>
 
-#include "Pitch/F0Track.h"
+#include "Audio/Resample.h"
 #include "Config/Config.h"
 #include "Core/Error.h"
 #include "Pitch/F0EstimatorFactory.h"
-#include "Audio/Resample.h"
+#include "Pitch/F0Track.h"
 #include "Pitch/Rmvpe/RmvpeDecode.h"
 
 using namespace lessampler;

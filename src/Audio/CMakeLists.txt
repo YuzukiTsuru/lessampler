@@ -1,4 +1,5 @@
 add_library(Audio
+        AudioBuffer.h
         AudioInfo.h
         Dsp/Biquad.cpp
         Dsp/Biquad.h
@@ -14,6 +15,8 @@ add_library(Audio
         Dsp/MasterChain.h
         Dsp/Saturator.cpp
         Dsp/Saturator.h
+        Level.cpp
+        Level.h
         PeakNormalizer.cpp
         PeakNormalizer.h
         Resample.cpp

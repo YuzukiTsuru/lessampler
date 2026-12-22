@@ -23,67 +23,62 @@
 
 namespace lessampler {
 
-    namespace backend {
+    namespace {
 
-        namespace {
+        class WorldAnalysis final : public Analysis {
+        public:
+            explicit WorldAnalysis(WorldModel model) : model_(std::move(model)) {}
 
-            class WorldAnalysis final : public Analysis {
-            public:
-                explicit WorldAnalysis(WorldModel model) : model_(std::move(model)) {}
+            [[nodiscard]] VocoderKind kind() const noexcept override { return VocoderKind::world; }
 
-                [[nodiscard]] VocoderKind kind() const noexcept override { return VocoderKind::world; }
+            [[nodiscard]] const WorldModel &model() const noexcept { return model_; }
 
-                [[nodiscard]] const WorldModel &model() const noexcept { return model_; }
+        private:
+            WorldModel model_;
+        };
 
-            private:
-                WorldModel model_;
-            };
+        class WorldBackend final : public VocoderBackend {
+        public:
+            [[nodiscard]] VocoderKind kind() const noexcept override { return VocoderKind::world; }
 
-            class WorldBackend final : public VocoderBackend {
-            public:
-                [[nodiscard]] VocoderKind kind() const noexcept override { return VocoderKind::world; }
+            [[nodiscard]] std::string_view name() const noexcept override { return "world"; }
 
-                [[nodiscard]] std::string_view name() const noexcept override { return "world"; }
+            [[nodiscard]] std::uint32_t analysis_version() const noexcept override { return 2; }
 
-                [[nodiscard]] std::uint32_t analysis_version() const noexcept override { return 2; }
+            [[nodiscard]] AnalysisPtr Prepare(const AnalysisRequest &request) override {
+                Timer timer;
+                timer.SetTimer();
+                const auto resolved = ResolveF0EstimatorConfig(request.configure, kind());
+                auto model = LoadOrBuildWorldModel(request.source, resolved, request.max_workers);
+                LOG_EVAL << timer.GetTimer("WORLD Model Prepare: ");
 
-                [[nodiscard]] AnalysisPtr Prepare(const AnalysisRequest &request) override {
-                    Timer timer;
-                    timer.SetTimer();
-                    const auto resolved = ResolveF0EstimatorConfig(request.configure, kind());
-                    auto model = LoadOrBuildWorldModel(request.source, resolved, request.max_workers);
-                    LOG_EVAL << timer.GetTimer("WORLD Model Prepare: ");
+                LOG_INFO << std::format("Audio Sample Rate: {}", model.fs);
+                LOG_INFO << std::format("Model Frame Period: {}", model.frame_period);
+                LOG_INFO << std::format("Model FFT Size: {}", model.fft_size);
 
-                    LOG_INFO << std::format("Audio Sample Rate: {}", model.fs);
-                    LOG_INFO << std::format("Model Frame Period: {}", model.frame_period);
-                    LOG_INFO << std::format("Model FFT Size: {}", model.fft_size);
+                return std::make_shared<WorldAnalysis>(std::move(model));
+            }
 
-                    return std::make_shared<WorldAnalysis>(std::move(model));
-                }
+            [[nodiscard]] AudioBuffer Synthesize(const SynthesisRequest &request) override {
+                const auto &analysis = static_cast<const WorldAnalysis &>(request.analysis);
 
-                [[nodiscard]] RenderResult Synthesize(const SynthesisRequest &request) override {
-                    const auto &analysis = static_cast<const WorldAnalysis &>(request.analysis);
+                Timer timer;
+                timer.SetTimer();
+                const auto transformed = TransformWorld(analysis.model(), request.params);
+                LOG_EVAL << timer.GetTimer("WORLD Transform: ");
 
-                    Timer timer;
-                    timer.SetTimer();
-                    WorldTransform transform(analysis.model(), request.params);
-                    const auto &transformed = transform.GetTransAudioModel();
-                    LOG_EVAL << timer.GetTimer("WORLD Transform: ");
+                timer.SetTimer();
+                auto output = SynthesizeWorld(transformed, request.params.output_samples);
+                LOG_EVAL << timer.GetTimer("WORLD Synthesis: ");
 
-                    timer.SetTimer();
-                    auto output = SynthesizeWorld(transformed, request.params.output_samples);
-                    LOG_EVAL << timer.GetTimer("WORLD Synthesis: ");
+                return {std::move(output), transformed.fs};
+            }
+        };
 
-                    return {std::move(output), transformed.fs};
-                }
-            };
+    }// namespace
 
-        }// namespace
-
-        std::unique_ptr<VocoderBackend> CreateWorldBackend() {
-            return std::make_unique<WorldBackend>();
-        }
-
-    }// namespace backend
+    std::unique_ptr<VocoderBackend> CreateWorldBackend() {
+        return std::make_unique<WorldBackend>();
+    }
 
 }// namespace lessampler

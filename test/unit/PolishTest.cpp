@@ -4,12 +4,12 @@
 
 #include "Config/Config.h"
 #include "Core/Error.h"
-#include "Synthesis/VocoderBackend.h"
+#include "Synthesis/SongRenderer.h"
 
 using namespace lessampler;
 
 int main() {
-    CHECK(backend::NeuralPolishAvailable());
+    CHECK(SongRendererAvailable());
 
     const std::vector<double> samples{0.1, -0.1, 0.05};
     Config configure;
@@ -17,7 +17,7 @@ int main() {
     configure.neural_model_path.clear();
     bool rejected = false;
     try {
-        (void) backend::PolishWaveform(samples, 44100, configure);
+        (void) PolishSong(samples, 44100, configure);
     } catch (const parameter_error &) {
         rejected = true;
     }
@@ -26,7 +26,7 @@ int main() {
     configure.neural_model_path = "/nonexistent/lessampler-polish-model.onnx";
     rejected = false;
     try {
-        (void) backend::PolishWaveform(samples, 44100, configure);
+        (void) PolishSong(samples, 44100, configure);
     } catch (const parameter_error &) {
         rejected = true;
     }

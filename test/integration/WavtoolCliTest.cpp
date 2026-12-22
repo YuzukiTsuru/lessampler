@@ -45,7 +45,7 @@ int main() {
 
     const auto input = root / "in.wav";
     const std::vector<double> samples(100, 0.5);
-    WavIO::WriteWav(input, samples, 1000);
+    WavFile::WriteMono(input, samples, 1000);
 
     const auto output = root / "out.wav";
     const auto tool = std::filesystem::path(LESSAMPLER_BINARY_PATH);
@@ -56,7 +56,7 @@ int main() {
         const auto result = run(quote(tool) + " " + quote(output) + " " + quote(input) +
                                 " 0 100 0 5 35 0 100 100 0 0 0 10 100");
         CHECK_EQ(result, 0);
-        const auto read = WavIO::ReadWav(output);
+        const auto read = WavFile::ReadMono(output);
         CHECK_EQ(read.sample_rate, 1000);
         CHECK(read.samples.size() == 100);
         CHECK_NEAR(read.samples[50], 0.5, 1e-3);
@@ -72,7 +72,7 @@ int main() {
         const auto result = run(quote(tool) + " " + quote(output) + " " + quote(input) +
                                 " 0 100 0 0 0 100 100 100 100 50 0 10 100");
         CHECK_EQ(result, 0);
-        const auto read = WavIO::ReadWav(output);
+        const auto read = WavFile::ReadMono(output);
         CHECK(read.samples.size() == 150);
         CHECK_NEAR(read.samples[75], 1.0, 2e-3);
         CHECK_NEAR(read.samples[140], 0.5, 1e-3);
@@ -101,7 +101,7 @@ int main() {
         plan.close();
 
         CHECK_EQ(run(quote(tool) + " --plan " + quote(plan_path)), 0);
-        const auto read = WavIO::ReadWav(plan_output);
+        const auto read = WavFile::ReadMono(plan_output);
         CHECK(read.samples.size() == 150);
         CHECK_NEAR(read.samples[75], 1.0, 2e-3);
     }

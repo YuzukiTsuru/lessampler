@@ -13,11 +13,8 @@
 #include <array>
 #include <cstdint>
 #include <format>
-#include <mutex>
 #include <string>
 #include <string_view>
-#include <system_error>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -26,19 +23,10 @@
 #include "Core/Error.h"
 #include "Core/Log.h"
 #include "Core/Timer.h"
+#include "Inference/ModelCache.h"
 #include "Inference/OnnxEnvironment.h"
 
 namespace lessampler {
-
-    namespace {
-
-        std::string canonical_key(const std::filesystem::path &path) {
-            std::error_code error;
-            const auto absolute = std::filesystem::weakly_canonical(path, error);
-            return error ? path.lexically_normal().string() : absolute.string();
-        }
-
-    }// namespace
 
     struct NeuralModel::Impl {
         Ort::Session session;
@@ -53,19 +41,9 @@ namespace lessampler {
         std::filesystem::path model_path;
 
         Impl(const std::filesystem::path &path, int threads, NeuralVocoderSpec vocoder)
-            : session(OnnxEnvironment(), path.c_str(), make_options(threads)), spec(std::move(vocoder)),
+            : session(OnnxEnvironment(), path.c_str(), MakeSessionOptions(threads)), spec(std::move(vocoder)),
               model_path(path) {
             collect_names();
-        }
-
-        static Ort::SessionOptions make_options(int threads) {
-            Ort::SessionOptions options;
-            if (threads > 0) {
-                options.SetIntraOpNumThreads(threads);
-            }
-            options.SetInterOpNumThreads(1);
-            options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-            return options;
         }
 
         void collect_names() {
@@ -175,9 +153,9 @@ namespace lessampler {
         if (!std::filesystem::exists(path)) {
             throw parameter_error(std::format("Neural model not found: {}", path.string()));
         }
-        const auto error = spec.Validate();
-        if (!error.empty()) {
-            throw parameter_error("Invalid neural vocoder spec: " + error);
+        const auto invalid = spec.Validate();
+        if (!invalid.empty()) {
+            throw parameter_error("Invalid neural vocoder spec: " + invalid);
         }
 
         Timer timer;
@@ -277,28 +255,8 @@ namespace lessampler {
 
     std::shared_ptr<NeuralModel> LoadNeuralModel(const std::filesystem::path &path, int threads,
                                                  const NeuralVocoderSpec &spec) {
-        std::error_code error;
-        const auto size = std::filesystem::file_size(path, error);
-        error.clear();
-        const auto mtime = std::filesystem::last_write_time(path, error);
-
-        std::string key = canonical_key(path) + "|" + std::to_string(threads) + "|" + spec.fingerprint();
-        if (!error) {
-            key += "|" + std::to_string(size);
-            key += "|" + std::to_string(mtime.time_since_epoch().count());
-        }
-
-        static std::mutex mutex;
-        static std::unordered_map<std::string, std::shared_ptr<NeuralModel>> cache;
-
-        std::lock_guard<std::mutex> lock(mutex);
-        if (const auto iterator = cache.find(key); iterator != cache.end()) {
-            return iterator->second;
-        }
-
-        auto model = NeuralModel::Load(path, threads, spec);
-        cache.emplace(key, model);
-        return model;
+        static ModelCache<NeuralModel> cache;
+        return cache.Get(ModelKey(path, threads, spec.fingerprint()), [&] { return NeuralModel::Load(path, threads, spec); });
     }
 
 }// namespace lessampler

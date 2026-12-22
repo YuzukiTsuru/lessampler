@@ -15,68 +15,61 @@
 
 namespace lessampler {
 
-    ScaleConvert::ScaleConvert(std::string_view scale_name) : scale_num_(ScaleConvertToDouble(scale_name)) {}
-
-    std::expected<double, std::string> ScaleConvert::GetScaleNum() const {
-        return scale_num_;
-    }
-
-    std::expected<double, std::string> ScaleConvert::ScaleConvertToDouble(std::string_view scale_name) {
-        if (scale_name.size() < 2 || scale_name.size() > 3) {
-            return std::unexpected(std::format("expected a note name such as A4 or A#3, got '{}'", scale_name));
+    std::expected<double, std::string> NoteFrequency(std::string_view name) {
+        if (name.size() < 2 || name.size() > 3) {
+            return std::unexpected(std::format("expected a note name such as A4 or A#3, got '{}'", name));
         }
 
-        const char note = scale_name[0];
+        const char note = name[0];
         int bias = 0;
         std::size_t octave_index = 1;
-        if (scale_name.size() == 3) {
-            if (scale_name[1] != '#') {
-                return std::unexpected(std::format("unexpected accidental in '{}'", scale_name));
+        if (name.size() == 3) {
+            if (name[1] != '#') {
+                return std::unexpected(std::format("unexpected accidental in '{}'", name));
             }
             bias = 1;
             octave_index = 2;
         }
 
-        if (scale_name[octave_index] < '0' || scale_name[octave_index] > '9') {
-            return std::unexpected(std::format("missing octave in '{}'", scale_name));
+        if (name[octave_index] < '0' || name[octave_index] > '9') {
+            return std::unexpected(std::format("missing octave in '{}'", name));
         }
 
-        int scale = 0;
+        int semitone = 0;
         switch (note) {
             case 'C':
-                scale = -9 + bias;
+                semitone = -9 + bias;
                 break;
             case 'D':
-                scale = -7 + bias;
+                semitone = -7 + bias;
                 break;
             case 'E':
                 if (bias != 0) {
-                    return std::unexpected(std::format("E# is not supported: '{}'", scale_name));
+                    return std::unexpected(std::format("E# is not supported: '{}'", name));
                 }
-                scale = -5;
+                semitone = -5;
                 break;
             case 'F':
-                scale = -4 + bias;
+                semitone = -4 + bias;
                 break;
             case 'G':
-                scale = -2 + bias;
+                semitone = -2 + bias;
                 break;
             case 'A':
-                scale = bias;
+                semitone = bias;
                 break;
             case 'B':
                 if (bias != 0) {
-                    return std::unexpected(std::format("B# is not supported: '{}'", scale_name));
+                    return std::unexpected(std::format("B# is not supported: '{}'", name));
                 }
-                scale = 2;
+                semitone = 2;
                 break;
             default:
-                return std::unexpected(std::format("unknown note '{}'", scale_name));
+                return std::unexpected(std::format("unknown note '{}'", name));
         }
 
-        const int octave = scale_name[octave_index] - '0' - 4;
-        const double frequency = std::pow(2.0, octave) * std::pow(2.0, static_cast<double>(scale) / 12.0) * 440.0;
-        return frequency;
+        const int octave = name[octave_index] - '0' - 4;
+        return std::pow(2.0, octave) * std::pow(2.0, static_cast<double>(semitone) / 12.0) * 440.0;
     }
 
 }// namespace lessampler

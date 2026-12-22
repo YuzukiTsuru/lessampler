@@ -12,13 +12,14 @@
 #include <string_view>
 #include <vector>
 
+#include "Audio/AudioInfo.h"
 #include "Audio/SampleSource.h"
 #include "Config/Config.h"
 #include "Config/VocoderKind.h"
-#include "Audio/AudioInfo.h"
 #include "Core/Error.h"
 #include "Engine/RenderEngine.h"
 #include "Host/Resampler/NoteParamsBuilder.h"
+#include "Host/Resampler/ResamplerProtocol.h"
 #include "Pitch/F0EstimatorFactory.h"
 #include "Synthesis/VocoderBackend.h"
 #if defined(LESSAMPLER_ENABLE_LLSM)
@@ -74,7 +75,7 @@ namespace {
         return best_lag > 0 ? static_cast<double>(fs) / static_cast<double>(best_lag) : 0.0;
     }
 
-    RenderParams make_params(const std::filesystem::path &input, const SampleSource &source) {
+    NoteParams make_params(const std::filesystem::path &input, const SampleSource &source) {
         const auto output = input.parent_path() / "backend-test-out.wav";
         std::array<std::string, 14> storage{
                 "lessampler", input.string(), output.string(), "A4", "100", "", "0", "1000",
@@ -83,17 +84,16 @@ namespace {
         std::ranges::transform(storage, args.begin(), [](const std::string &value) { return std::string_view(value); });
 
         const AudioInfo info = source.audio_info(Config{}.audio_model_frame_period);
-        Shine shine(args, info, Shine::SHINE_MODE::UTAU);
-        return shine.GetShine();
+        return BuildNoteParams(ResamplerProtocol::Parse(args), info);
     }
 
-    void check_render(const backend::RenderResult &result, const RenderParams &params, int fs,
+    void check_render(const AudioBuffer &result, const NoteParams &params, int fs,
                       double expected_pitch) {
-        CHECK_EQ(result.fs, fs);
+        CHECK_EQ(result.sample_rate, fs);
         CHECK_EQ(result.samples.size(), static_cast<std::size_t>(params.output_samples));
         CHECK(all_finite(result.samples));
         CHECK(rms_of(result.samples) > 1e-4);
-        CHECK_NEAR(estimate_pitch(result.samples, result.fs), expected_pitch, 25.0);
+        CHECK_NEAR(estimate_pitch(result.samples, result.sample_rate), expected_pitch, 25.0);
     }
 
 }// namespace
@@ -121,7 +121,7 @@ int main() {
     CHECK(!ParseVocoderKind("nope").has_value());
 
     {
-        const std::string names = backend::AvailableVocoderBackends();
+        const std::string names = AvailableVocoderBackends();
         std::size_t start = 0;
         while (start < names.size()) {
             const auto end = names.find(' ', start);
@@ -148,9 +148,9 @@ int main() {
     REQUIRE(params.pitch_bend.size() >= 2);
 
     Config configure;
-    const backend::AnalysisRequest analysis_request{source, configure};
+    const AnalysisRequest analysis_request{source, configure};
 
-    auto world_backend = backend::CreateVocoderBackend(VocoderKind::world);
+    auto world_backend = CreateVocoderBackend(VocoderKind::world);
     REQUIRE(world_backend != nullptr);
     CHECK_EQ(world_backend->kind(), VocoderKind::world);
     CHECK_EQ(world_backend->name(), "world");
@@ -216,8 +216,8 @@ int main() {
 
 #if defined(LESSAMPLER_ENABLE_LLSM)
     const auto llsm_config = ResolveF0EstimatorConfig(configure, VocoderKind::llsm);
-    const backend::AnalysisRequest llsm_request{source, llsm_config};
-    auto llsm_backend = backend::CreateVocoderBackend(VocoderKind::llsm);
+    const AnalysisRequest llsm_request{source, llsm_config};
+    auto llsm_backend = CreateVocoderBackend(VocoderKind::llsm);
     REQUIRE(llsm_backend != nullptr);
     CHECK_EQ(llsm_backend->kind(), VocoderKind::llsm);
     CHECK_EQ(llsm_backend->name(), "llsm");
@@ -236,9 +236,9 @@ int main() {
     CHECK(all_finite(llsm_clear_result.samples));
     CHECK(llsm_clear_result.samples != llsm_result.samples);
 
-    const auto cache_path = backend::LlsmCachePath(input);
+    const auto cache_path = LlsmCachePath(input);
     CHECK(std::filesystem::exists(cache_path));
-    CHECK(backend::LoadLlsmCache(input, llsm_config) != nullptr);
+    CHECK(LoadLlsmCache(input, llsm_config) != nullptr);
 
     // Prepare with the cache present and a fresh source (no PCM read needed).
     const SampleSource warm_source(input);
@@ -251,7 +251,7 @@ int main() {
     // A source change invalidates the layer-1 cache and regenerates it.
     const auto original_mtime = std::filesystem::last_write_time(input);
     std::filesystem::last_write_time(input, original_mtime + std::chrono::seconds(2));
-    CHECK(backend::LoadLlsmCache(input, llsm_config) == nullptr);
+    CHECK(LoadLlsmCache(input, llsm_config) == nullptr);
     const SampleSource regenerated_source(input);
     const auto regenerated_analysis = llsm_backend->Prepare({regenerated_source, llsm_config});
     const auto regenerated = llsm_backend->Synthesize({*regenerated_analysis, params});
@@ -261,14 +261,14 @@ int main() {
     // The F0/analysis settings are part of the cache key.
     Config changed = llsm_config;
     changed.f0_speed = 2;
-    CHECK(backend::LoadLlsmCache(input, changed) == nullptr);
+    CHECK(LoadLlsmCache(input, changed) == nullptr);
 
     // A corrupt cache is ignored and regenerated.
     {
         std::ofstream corrupt(cache_path, std::ios::binary | std::ios::trunc);
         corrupt << "not an LLSM cache";
     }
-    CHECK(backend::LoadLlsmCache(input, llsm_config) == nullptr);
+    CHECK(LoadLlsmCache(input, llsm_config) == nullptr);
     const SampleSource recovered_source(input);
     const auto recovered_analysis = llsm_backend->Prepare({recovered_source, llsm_config});
     const auto recovered = llsm_backend->Synthesize({*recovered_analysis, params});
@@ -280,7 +280,7 @@ int main() {
 #else
     bool rejected = false;
     try {
-        static_cast<void>(backend::CreateVocoderBackend(VocoderKind::llsm));
+        static_cast<void>(CreateVocoderBackend(VocoderKind::llsm));
     } catch (const parameter_error &) {
         rejected = true;
     }
@@ -288,7 +288,7 @@ int main() {
 #endif
 
 #if defined(LESSAMPLER_ENABLE_NEURAL)
-    auto neural_backend = backend::CreateVocoderBackend(VocoderKind::neural);
+    auto neural_backend = CreateVocoderBackend(VocoderKind::neural);
     REQUIRE(neural_backend != nullptr);
     CHECK_EQ(neural_backend->kind(), VocoderKind::neural);
     CHECK_EQ(neural_backend->name(), "neural");
@@ -323,7 +323,7 @@ int main() {
 #else
     bool neural_rejected = false;
     try {
-        static_cast<void>(backend::CreateVocoderBackend(VocoderKind::neural));
+        static_cast<void>(CreateVocoderBackend(VocoderKind::neural));
     } catch (const parameter_error &) {
         neural_rejected = true;
     }

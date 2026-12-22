@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "Core/Error.h"
+#include "Core/Text.h"
 
 namespace lessampler {
 
@@ -28,18 +29,8 @@ namespace lessampler {
             double gain = 0.0;
         };
 
-        std::string_view trim(std::string_view text) {
-            while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r')) {
-                text.remove_prefix(1);
-            }
-            while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r')) {
-                text.remove_suffix(1);
-            }
-            return text;
-        }
-
         double parse_value(std::string_view text, double fallback) {
-            text = trim(text);
+            text = Trim(text);
             if (text.empty()) {
                 return fallback;
             }
@@ -79,7 +70,7 @@ namespace lessampler {
 
     Envelope Envelope::Parse(std::string_view text) {
         Envelope envelope = Default();
-        text = trim(text);
+        text = Trim(text);
         if (text.empty()) {
             return envelope;
         }
@@ -90,7 +81,7 @@ namespace lessampler {
             if (index >= fields.size()) {
                 return fallback;
             }
-            const auto field = trim(fields[index]);
+            const auto field = Trim(fields[index]);
             if (field.empty()) {
                 return 0.0;
             }
@@ -108,7 +99,7 @@ namespace lessampler {
         // Optional release section: [%], p4, p5, v5. A bare numeric first
         // element is accepted too, for hosts that omit the % placeholder.
         std::size_t index = 7;
-        if (index < fields.size() && trim(fields[index]) == "%") {
+        if (index < fields.size() && Trim(fields[index]) == "%") {
             ++index;
         }
         envelope.p4 = field_value(index, envelope.p4);

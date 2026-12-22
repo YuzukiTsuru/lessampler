@@ -23,8 +23,8 @@
 #include "Audio/SampleSource.h"
 #include "Config/Config.h"
 #include "Config/ConfigResolver.h"
-#include "Synthesis/NoteParams.h"
 #include "Engine/LruCache.h"
+#include "Synthesis/NoteParams.h"
 #include "Synthesis/VocoderBackend.h"
 
 namespace lessampler {
@@ -60,7 +60,7 @@ namespace lessampler {
      *
      *   sample source -> effective config -> backend.Prepare (disk cache aware)
      *                 -> in-memory analysis LRU
-     *                 -> backend.Synthesize -> AutoAMP
+     *                 -> backend.Synthesize -> NormalizePeak
      *
      * One engine can render many notes in a session and reuse note-independent
      * analyses without touching disk again.
@@ -69,10 +69,10 @@ namespace lessampler {
     public:
         explicit RenderEngine(Config global_config, EngineOptions options = {});
 
-        [[nodiscard]] backend::RenderResult Render(const SampleSource &source, const RenderParams &params);
+        [[nodiscard]] AudioBuffer Render(const SampleSource &source, const NoteParams &params);
 
-        [[nodiscard]] backend::RenderResult Render(const std::filesystem::path &sample_path,
-                                                   const RenderParams &params);
+        [[nodiscard]] AudioBuffer Render(const std::filesystem::path &sample_path,
+                                         const NoteParams &params);
 
         [[nodiscard]] EngineStats stats() const;
 
@@ -81,18 +81,18 @@ namespace lessampler {
         [[nodiscard]] const ConfigResolver &configs() const noexcept { return configs_; }
 
     private:
-        [[nodiscard]] backend::VocoderBackend &backend_for(VocoderKind kind);
+        [[nodiscard]] VocoderBackend &backend_for(VocoderKind kind);
 
-        [[nodiscard]] backend::AnalysisPtr analysis_for(const SampleSource &source, const Config &configure);
+        [[nodiscard]] AnalysisPtr analysis_for(const SampleSource &source, const Config &configure);
 
         ConfigResolver configs_;
         EngineOptions options_;
 
         std::mutex backend_mutex_;
-        std::unordered_map<VocoderKind, std::unique_ptr<backend::VocoderBackend>> backends_;
+        std::unordered_map<VocoderKind, std::unique_ptr<VocoderBackend>> backends_;
 
         mutable std::mutex cache_mutex_;
-        LruCache<AnalysisKey, backend::AnalysisPtr, AnalysisKeyHash> analyses_;
+        LruCache<AnalysisKey, AnalysisPtr, AnalysisKeyHash> analyses_;
         mutable EngineStats stats_;
     };
 

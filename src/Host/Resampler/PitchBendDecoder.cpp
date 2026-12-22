@@ -17,73 +17,70 @@
 
 namespace lessampler {
 
-    PitchBendDecoder::PitchBendDecoder(std::string_view value, int count)
-        : pitch(value), pitch_bend(static_cast<std::size_t>(std::max(0, count)), 0) {
-        PitchBendDecode();
-    }
+    namespace {
 
-    int PitchBendDecoder::GetDataFromUTAU64(char value) {
-        if (value >= '0' && value <= '9') {
-            return value - '0' + 52;
+        int decode_digit(char value) {
+            if (value >= '0' && value <= '9') {
+                return value - '0' + 52;
+            }
+            if (value >= 'A' && value <= 'Z') {
+                return value - 'A';
+            }
+            if (value >= 'a' && value <= 'z') {
+                return value - 'a' + 26;
+            }
+            if (value == '+') {
+                return 62;
+            }
+            if (value == '/') {
+                return 63;
+            }
+            return 0;
         }
-        if (value >= 'A' && value <= 'Z') {
-            return value - 'A';
-        }
-        if (value >= 'a' && value <= 'z') {
-            return value - 'a' + 26;
-        }
-        if (value == '+') {
-            return 62;
-        }
-        if (value == '/') {
-            return 63;
-        }
-        return 0;
-    }
 
-    void PitchBendDecoder::PitchBendDecode() {
+    }// namespace
+
+    std::vector<int> DecodePitchBend(std::string_view text, int count) {
+        std::vector<int> values(static_cast<std::size_t>(std::max(0, count)), 0);
         std::size_t index = 0;
         std::size_t cursor = 0;
         int last_value = 0;
 
-        while (index < pitch.size()) {
-            if (pitch[index] == '#') {
-                const auto end = pitch.find('#', index + 1);
+        while (index < text.size()) {
+            if (text[index] == '#') {
+                const auto end = text.find('#', index + 1);
                 if (end == std::string_view::npos) {
                     break;
                 }
 
                 int repeat = 0;
-                const auto text = pitch.substr(index + 1, end - index - 1);
-                const auto result = std::from_chars(text.data(), text.data() + text.size(), repeat);
-                if (result.ec == std::errc{} && result.ptr == text.data() + text.size() && repeat > 0) {
-                    const auto available = pitch_bend.size() - std::min(pitch_bend.size(), cursor);
+                const auto digits = text.substr(index + 1, end - index - 1);
+                const auto result = std::from_chars(digits.data(), digits.data() + digits.size(), repeat);
+                if (result.ec == std::errc{} && result.ptr == digits.data() + digits.size() && repeat > 0) {
+                    const auto available = values.size() - std::min(values.size(), cursor);
                     const auto count_to_write = std::min(static_cast<std::size_t>(repeat), available);
-                    std::fill_n(pitch_bend.begin() + static_cast<std::ptrdiff_t>(cursor), count_to_write, last_value);
+                    std::fill_n(values.begin() + static_cast<std::ptrdiff_t>(cursor), count_to_write, last_value);
                     cursor += count_to_write;
                 }
                 index = end + 1;
                 continue;
             }
 
-            if (index + 1 >= pitch.size()) {
+            if (index + 1 >= text.size()) {
                 break;
             }
 
-            int value = GetDataFromUTAU64(pitch[index]) * 64 + GetDataFromUTAU64(pitch[index + 1]);
+            int value = decode_digit(text[index]) * 64 + decode_digit(text[index + 1]);
             if (value > 2047) {
                 value -= 4096;
             }
             last_value = value;
-            if (cursor < pitch_bend.size()) {
-                pitch_bend[cursor++] = value;
+            if (cursor < values.size()) {
+                values[cursor++] = value;
             }
             index += 2;
         }
-    }
-
-    std::vector<int> PitchBendDecoder::GetPitchBend() const {
-        return pitch_bend;
+        return values;
     }
 
 }// namespace lessampler

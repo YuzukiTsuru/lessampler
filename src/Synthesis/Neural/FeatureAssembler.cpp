@@ -18,9 +18,12 @@
 #include <utility>
 #include <vector>
 
+#include "Audio/Level.h"
+#include "Audio/Resample.h"
 #include "Audio/WavFile.h"
 #include "Core/Error.h"
 #include "Core/Log.h"
+#include "Core/Units.h"
 #include "Pitch/F0EstimatorFactory.h"
 #include "Synthesis/Neural/MelSpectrogram.h"
 #include "Synthesis/Neural/NeuralFeatures.h"
@@ -30,49 +33,12 @@ namespace lessampler {
 
     namespace {
 
-        std::int64_t milliseconds_to_samples(double milliseconds, int sample_rate) {
-            if (!std::isfinite(milliseconds)) {
-                return 0;
-            }
-            return static_cast<std::int64_t>(
-                    std::llround(std::max(0.0, milliseconds) * static_cast<double>(sample_rate) / 1000.0));
-        }
-
-        double root_mean_square(std::span<const double> samples) {
-            if (samples.empty()) {
-                return 0.0;
-            }
-            double sum = 0.0;
-            for (double value: samples) {
-                if (std::isfinite(value)) {
-                    sum += value * value;
-                }
-            }
-            return std::sqrt(sum / static_cast<double>(samples.size()));
-        }
-
-        double active_rms(std::span<const double> samples) {
-            constexpr double threshold = 0.01;
-            double sum = 0.0;
-            std::size_t active = 0;
-            for (double value: samples) {
-                if (std::isfinite(value) && std::abs(value) > threshold) {
-                    sum += value * value;
-                    ++active;
-                }
-            }
-            if (active == 0) {
-                return root_mean_square(samples);
-            }
-            return std::sqrt(sum / static_cast<double>(active));
-        }
-
         std::vector<double> read_model_rate(const std::filesystem::path &path, int model_rate) {
-            auto data = WavIO::ReadWav(path);
+            auto data = WavFile::ReadMono(path);
             if (data.sample_rate == model_rate) {
                 return std::move(data.samples);
             }
-            return MelSpectrogram::Resample(data.samples, data.sample_rate, model_rate);
+            return Resample(data.samples, data.sample_rate, model_rate);
         }
 
         std::vector<double> silence(std::size_t count) {
@@ -81,8 +47,8 @@ namespace lessampler {
 
     }// namespace
 
-    FeatureAssembleResult AssembleFeatureTimeline(std::span<const FeatureSegment> segments, int sample_rate,
-                                                  double peak_limit, const Config &configure) {
+    AudioBuffer AssembleNeuralTimeline(std::span<const TimelineNote> segments, int sample_rate,
+                                       double peak_limit, const Config &configure) {
         if (segments.empty()) {
             throw parameter_error("The feature plan has no notes");
         }
@@ -100,7 +66,7 @@ namespace lessampler {
             total_ms = std::max(total_ms, segment.position_ms + std::max(0.0, segment.length_ms));
         }
         const auto total_samples = static_cast<std::size_t>(
-                std::max<std::int64_t>(1, milliseconds_to_samples(total_ms, spec.sample_rate)));
+                std::max<std::int64_t>(1, MillisecondsToSamples(total_ms, spec.sample_rate)));
         const auto max_frames = total_samples / static_cast<std::size_t>(spec.hop_size) + 3;
 
         std::vector<double> sum_mel(max_frames * static_cast<std::size_t>(spec.mel_bins), 0.0);
@@ -123,8 +89,8 @@ namespace lessampler {
                 continue;
             }
 
-            auto skip = milliseconds_to_samples(segment.skip_ms, spec.sample_rate);
-            auto length = milliseconds_to_samples(segment.length_ms, spec.sample_rate);
+            auto skip = MillisecondsToSamples(segment.skip_ms, spec.sample_rate);
+            auto length = MillisecondsToSamples(segment.length_ms, spec.sample_rate);
             if (length <= 0) {
                 continue;
             }
@@ -137,7 +103,7 @@ namespace lessampler {
                 }
             }
 
-            auto position = milliseconds_to_samples(segment.position_ms, spec.sample_rate);
+            auto position = MillisecondsToSamples(segment.position_ms, spec.sample_rate);
             auto gains = segment.envelope.GainCurve(wave.size(), spec.sample_rate);
 
             // Negative positions drop the head of the segment, matching the
@@ -216,10 +182,10 @@ namespace lessampler {
         }
 
         if (!any_active) {
-            return {silence(static_cast<std::size_t>(milliseconds_to_samples(total_ms, sample_rate))), sample_rate};
+            return {silence(static_cast<std::size_t>(MillisecondsToSamples(total_ms, sample_rate))), sample_rate};
         }
 
-        const double reference_active = active_rms(reference);
+        const double reference_active = ActiveRms(reference);
         // Only level-normalized vocoders such as NHVSing expect target_rms.
         const double global_shift = (spec.normalize_mel && reference_active > 1e-9 && resolved.neural_target_rms > 0.0)
                                             ? std::clamp(std::log(resolved.neural_target_rms / reference_active), -3.0, 3.0)
@@ -248,12 +214,12 @@ namespace lessampler {
             }
         }
         if (!any_voiced) {
-            return {silence(static_cast<std::size_t>(milliseconds_to_samples(total_ms, sample_rate))), sample_rate};
+            return {silence(static_cast<std::size_t>(MillisecondsToSamples(total_ms, sample_rate))), sample_rate};
         }
         FillUnvoicedF0(global_f0, global_uv, frames);
 
         if (*std::ranges::max_element(global_mel) < MelSilenceThreshold(spec)) {
-            return {silence(static_cast<std::size_t>(milliseconds_to_samples(total_ms, sample_rate))), sample_rate};
+            return {silence(static_cast<std::size_t>(MillisecondsToSamples(total_ms, sample_rate))), sample_rate};
         }
 
         LOG_INFO << "Feature assembly: " + std::to_string(frames) + " frames, " +
@@ -270,8 +236,8 @@ namespace lessampler {
             output.resize(total_samples, 0.0);
         }
 
-        const double reference_rms = root_mean_square(reference);
-        const double output_rms = root_mean_square(output);
+        const double reference_rms = RootMeanSquare(reference);
+        const double output_rms = RootMeanSquare(output);
         LOG_INFO << std::format("Feature level: ref {:.6f}, out {:.6f}", reference_rms, output_rms);
         if (reference_rms > 1e-9 && output_rms > 1e-9) {
             const double gain = std::clamp(reference_rms / output_rms, 0.05, 20.0);
@@ -282,12 +248,7 @@ namespace lessampler {
         }
 
         if (peak_limit > 0.0) {
-            double peak = 0.0;
-            for (double value: output) {
-                if (std::isfinite(value)) {
-                    peak = std::max(peak, std::abs(value));
-                }
-            }
+            const double peak = Peak(output);
             if (peak > peak_limit) {
                 const double gain = peak_limit / peak;
                 for (double &value: output) {
@@ -297,10 +258,10 @@ namespace lessampler {
         }
 
         if (sample_rate != spec.sample_rate) {
-            output = MelSpectrogram::Resample(output, spec.sample_rate, sample_rate);
+            output = Resample(output, spec.sample_rate, sample_rate);
         }
         const auto target_samples = static_cast<std::size_t>(
-                std::max<std::int64_t>(1, milliseconds_to_samples(total_ms, sample_rate)));
+                std::max<std::int64_t>(1, MillisecondsToSamples(total_ms, sample_rate)));
         if (output.size() > target_samples) {
             output.resize(target_samples);
         } else if (output.size() < target_samples) {

@@ -144,9 +144,8 @@ int main() {
             "100", "0", "100", "0", "!120", ""};
     CHECK_EQ(run(binary, render_args), 0);
 
-    const auto rendered = WavIO::ReadWav(output);
+    const auto rendered = WavFile::ReadMono(output);
     CHECK_EQ(rendered.sample_rate, 22050);
-    CHECK_EQ(rendered.channels, 1);
     CHECK_EQ(rendered.samples.size(), static_cast<std::size_t>(22051));
     CHECK(all_finite(rendered.samples));
     CHECK(peak_of(rendered.samples) > 0.01);
@@ -160,9 +159,8 @@ int main() {
             "100", "0", "100", "0", "!120", ""};
     CHECK_EQ(run(binary, blank_args), 0);
 
-    const auto silent = WavIO::ReadWav(blank_output);
+    const auto silent = WavFile::ReadMono(blank_output);
     CHECK_EQ(silent.sample_rate, 44100);
-    CHECK_EQ(silent.channels, 1);
     CHECK_EQ(silent.samples.size(), static_cast<std::size_t>(44101));
     for (double value: silent.samples) {
         CHECK_NEAR(value, 0.0, 1e-12);

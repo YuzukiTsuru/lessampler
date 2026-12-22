@@ -17,27 +17,22 @@
 
 namespace lessampler {
 
-    double AutoAMP::MaxAmplitude(std::span<const double> samples) {
+    void NormalizePeak(std::span<double> samples, double volume) {
         double maximum = 0.0;
         for (double value: samples) {
             if (!std::isnan(value)) {
                 maximum = std::max(maximum, std::abs(value));
             }
         }
-        return maximum;
-    }
-
-    void AutoAMP::ApplyInPlace(std::span<double> samples, double volume) {
-        const double maximum = MaxAmplitude(samples);
         if (maximum == 0.0) {
             LOG_WARN << "Max AMP is Zero.";
-            std::fill(samples.begin(), samples.end(), 0.0);
+            std::ranges::fill(samples, 0.0);
             return;
         }
 
-        const auto scale = 0.5 * volume / maximum;
+        const double scale = 0.5 * volume / maximum;
         for (double &value: samples) {
-            value = std::isnan(value) ? 0.0 : std::clamp(value * scale, MinValue, MaxValue);
+            value = std::isnan(value) ? 0.0 : std::clamp(value * scale, -1.0, 1.0);
         }
     }
 

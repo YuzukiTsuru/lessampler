@@ -24,38 +24,32 @@ namespace {
         return model;
     }
 
-    RenderParams make_shine() {
-        RenderParams shine;
-        shine.scale_num = 440.0;
-        shine.offset = 0.0;
-        shine.velocity = 1.0;
-        shine.required_length = 500.0;
-        shine.first_half_fixed_part = 100.0;
-        shine.last_unused_part = 0.0;
-        shine.wave_length = 1000.0;
-        shine.pre_cross_length = 900.0;
-        shine.base_length = 100.0;
-        shine.cross_length = 400.0;
-        shine.stretch_length = 0.5;
-        shine.output_samples = 11026;
-        shine.required_frame = 100;
-        shine.pitch_step = 256;
-        shine.pitch_length = 10;
-        shine.pitch_bend.assign(11, 0);
-        shine.modulation = 0;
-        return shine;
+    NoteParams make_params() {
+        NoteParams params;
+        params.target_f0 = 440.0;
+        params.offset = 0.0;
+        params.velocity = 1.0;
+        params.required_length = 500.0;
+        params.fixed_length = 100.0;
+        params.base_length = 100.0;
+        params.stretch_ratio = 0.5;
+        params.output_samples = 11026;
+        params.required_frame = 100;
+        params.pitch_step = 256;
+        params.pitch_bend.assign(11, 0);
+        params.modulation = 0;
+        return params;
     }
 
 }// namespace
 
 int main() {
     const auto model = make_model();
-    const auto shine = make_shine();
+    const auto params = make_params();
 
-    WorldTransform process(model, shine);
-    const auto &transformed = process.GetTransAudioModel();
+    const auto transformed = TransformWorld(model, params);
 
-    CHECK_EQ(transformed.f0.size(), static_cast<std::size_t>(shine.required_frame));
+    CHECK_EQ(transformed.f0.size(), static_cast<std::size_t>(params.required_frame));
     CHECK_EQ(transformed.spectrogram.rows(), transformed.f0.size());
     CHECK_EQ(transformed.aperiodicity.rows(), transformed.f0.size());
     CHECK_EQ(transformed.x_length, model.x_length);
@@ -68,19 +62,17 @@ int main() {
         CHECK_NEAR(value, 440.0, 1e-9);
     }
 
-    auto bent = shine;
+    auto bent = params;
     bent.pitch_bend.assign(bent.pitch_bend.size(), 1200);
-    WorldTransform bent_process(model, bent);
-    const auto &bent_model = bent_process.GetTransAudioModel();
+    const auto bent_model = TransformWorld(model, bent);
     for (double value: bent_model.f0) {
         CHECK_NEAR(value, 880.0, 1e-9);
     }
 
-    auto short_bend = shine;
+    auto short_bend = params;
     short_bend.pitch_bend.assign(2, 0);
-    WorldTransform short_bend_process(model, short_bend);
-    CHECK_EQ(short_bend_process.GetTransAudioModel().f0.size(),
-             static_cast<std::size_t>(shine.required_frame));
+    CHECK_EQ(TransformWorld(model, short_bend).f0.size(),
+             static_cast<std::size_t>(params.required_frame));
 
     // A run of unvoiced source frames must stay unvoiced when modulation is
     // zero. pow(0, 0) used to turn them into target-pitch frames.
@@ -88,11 +80,10 @@ int main() {
     for (std::size_t i = 0; i < 50; ++i) {
         unvoiced.f0[i] = 0.0;
     }
-    auto unvoiced_shine = shine;
-    unvoiced_shine.required_frame = 10;
-    unvoiced_shine.output_samples = 10 * unvoiced_shine.pitch_step;
-    WorldTransform unvoiced_process(unvoiced, unvoiced_shine);
-    const auto &unvoiced_model = unvoiced_process.GetTransAudioModel();
+    auto unvoiced_params = params;
+    unvoiced_params.required_frame = 10;
+    unvoiced_params.output_samples = 10 * unvoiced_params.pitch_step;
+    const auto unvoiced_model = TransformWorld(unvoiced, unvoiced_params);
     for (std::size_t i = 0; i < 10; ++i) {
         CHECK_NEAR(unvoiced_model.f0[i], 0.0, 1e-12);
     }
@@ -103,62 +94,56 @@ int main() {
         std::fill(interpolated.aperiodicity[i].begin(), interpolated.aperiodicity[i].end(),
                   i % 2 == 0 ? 0.2 : 0.8);
     }
-    auto ap_shine = shine;
-    ap_shine.base_length = 0.0;
-    ap_shine.first_half_fixed_part = 100.0;
-    ap_shine.stretch_length = 0.5;
-    ap_shine.required_frame = 4;
-    ap_shine.output_samples = 4 * ap_shine.pitch_step;
-    WorldTransform ap_process(interpolated, ap_shine);
-    const auto &ap_model = ap_process.GetTransAudioModel();
+    auto ap_params = params;
+    ap_params.base_length = 0.0;
+    ap_params.fixed_length = 100.0;
+    ap_params.stretch_ratio = 0.5;
+    ap_params.required_frame = 4;
+    ap_params.output_samples = 4 * ap_params.pitch_step;
+    const auto ap_model = TransformWorld(interpolated, ap_params);
     CHECK_NEAR(ap_model.aperiodicity[1][0], 0.5, 1e-12);
 
     // A sample shifted up more than five semitones gets more harmonic energy
     // and less noise; the source pitch here is 200 Hz and the target is 440.
     auto high_model = make_model();
     high_model.f0.assign(200, 200.0);
-    WorldTransform high_process(high_model, shine);
-    const auto &high_transformed = high_process.GetTransAudioModel();
+    const auto high_transformed = TransformWorld(high_model, params);
     CHECK(high_transformed.spectrogram[0][0] > 0.1);
     CHECK(high_transformed.aperiodicity[0][0] < 0.5);
 
     // A growl-only style is a post-synthesis shaper; the WORLD model itself
     // stays bit-identical to the natural path.
-    auto growl_shine = shine;
-    growl_shine.style.start = StyleWeights{0.0, 0.0, 1.0};
-    growl_shine.style.end = growl_shine.style.start;
-    WorldTransform growl_process(model, growl_shine);
-    const auto &growl_model = growl_process.GetTransAudioModel();
+    auto growl_params = params;
+    growl_params.style.start = StyleWeights{0.0, 0.0, 1.0};
+    growl_params.style.end = growl_params.style.start;
+    const auto growl_model = TransformWorld(model, growl_params);
     CHECK(std::ranges::equal(growl_model.spectrogram[0], transformed.spectrogram[0]));
     CHECK(std::ranges::equal(growl_model.aperiodicity[0], transformed.aperiodicity[0]));
 
     // Clear lowers the aperiodic share, cry raises harmonic energy.
-    auto clear_shine = shine;
-    clear_shine.style.start = StyleWeights{1.0, 0.0, 0.0};
-    clear_shine.style.end = clear_shine.style.start;
-    WorldTransform clear_process(model, clear_shine);
-    const auto &clear_model = clear_process.GetTransAudioModel();
+    auto clear_params = params;
+    clear_params.style.start = StyleWeights{1.0, 0.0, 0.0};
+    clear_params.style.end = clear_params.style.start;
+    const auto clear_model = TransformWorld(model, clear_params);
     CHECK(clear_model.spectrogram[0][0] < transformed.spectrogram[0][0]);
     CHECK(clear_model.aperiodicity[0][0] < transformed.aperiodicity[0][0]);
     CHECK_NEAR(clear_model.aperiodicity[0][0], 0.3212, 1e-3);
 
-    auto cry_shine = shine;
-    cry_shine.style.start = StyleWeights{0.0, 1.0, 0.0};
-    cry_shine.style.end = cry_shine.style.start;
-    WorldTransform cry_process(model, cry_shine);
-    const auto &cry_model = cry_process.GetTransAudioModel();
+    auto cry_params = params;
+    cry_params.style.start = StyleWeights{0.0, 1.0, 0.0};
+    cry_params.style.end = cry_params.style.start;
+    const auto cry_model = TransformWorld(model, cry_params);
     CHECK(cry_model.spectrogram[0][0] > transformed.spectrogram[0][0]);
     CHECK(cry_model.aperiodicity[0][0] < transformed.aperiodicity[0][0]);
     CHECK(cry_model.aperiodicity[0][0] > clear_model.aperiodicity[0][0]);
 
     // A note that morphs from clear to cry holds the end color after
     // morph_ms, and its midpoint lies between the two steady states.
-    auto morph_shine = shine;
-    morph_shine.style.start = StyleWeights{1.0, 0.0, 0.0};
-    morph_shine.style.end = StyleWeights{0.0, 1.0, 0.0};
-    morph_shine.style.morph_ms = 200.0;
-    WorldTransform morph_process(model, morph_shine);
-    const auto &morph_model = morph_process.GetTransAudioModel();
+    auto morph_params = params;
+    morph_params.style.start = StyleWeights{1.0, 0.0, 0.0};
+    morph_params.style.end = StyleWeights{0.0, 1.0, 0.0};
+    morph_params.style.morph_ms = 200.0;
+    const auto morph_model = TransformWorld(model, morph_params);
     CHECK_NEAR(morph_model.aperiodicity[0][0], clear_model.aperiodicity[0][0], 1e-12);
     CHECK_NEAR(morph_model.aperiodicity[50][0], cry_model.aperiodicity[0][0], 1e-12);
     CHECK_NEAR(morph_model.aperiodicity[60][0], morph_model.aperiodicity[50][0], 1e-12);

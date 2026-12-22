@@ -16,17 +16,9 @@
 #include <string>
 #include <vector>
 
-#include "Assembly/Envelope.h"
+#include "Assembly/Timeline.h"
 
-namespace lessampler::wavtool {
-
-    struct WavtoolPlanNote {
-        std::filesystem::path input;
-        double position_ms = 0.0;
-        double skip_ms = 0.0;
-        double length_ms = 0.0;
-        Envelope envelope;
-    };
+namespace lessampler {
 
     struct WavtoolPlan {
         std::filesystem::path output;
@@ -34,12 +26,12 @@ namespace lessampler::wavtool {
         int channels = 0;
         double peak_normalize = 0.0;
         std::string master = "none";
-        std::vector<WavtoolPlanNote> notes;
+        std::vector<TimelineNote> notes;
 
         [[nodiscard]] static WavtoolPlan Parse(const std::filesystem::path &path);
         static void Run(const WavtoolPlan &plan);
     };
 
-}// namespace lessampler::wavtool
+}// namespace lessampler
 
 #endif//LESSAMPLER_HOST_WAVTOOL_WAVTOOLPLAN_H

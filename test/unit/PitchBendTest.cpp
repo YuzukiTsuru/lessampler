@@ -12,8 +12,7 @@ int main() {
                                "b8q859I9W9k9y9/+K+V+g+q+0+8/F/N/V/b/h/n/s/w/1/4/7/9//ABADAFAHAIAKALAMAMAN#3#AMAMALAKAJ"
                                "AIAHAGAFAEADACACABAA#1#)";
 
-    PitchBendDecoder decoder(pitch, 154);
-    const auto values = decoder.GetPitchBend();
+    const auto values = DecodePitchBend(pitch, 154);
     REQUIRE(values.size() == 154);
 
     for (std::size_t i = 0; i < 41; ++i) {
@@ -22,20 +21,17 @@ int main() {
     CHECK_EQ(values[41], -699);
     CHECK_EQ(values[42], -697);
 
-    PitchBendDecoder repeat("1E#4#", 5);
-    const auto repeated = repeat.GetPitchBend();
+    const auto repeated = DecodePitchBend("1E#4#", 5);
     REQUIRE(repeated.size() == 5);
     for (int value: repeated) {
         CHECK_EQ(value, -700);
     }
 
-    PitchBendDecoder empty("", 5);
-    for (int value: empty.GetPitchBend()) {
+    for (int value: DecodePitchBend("", 5)) {
         CHECK_EQ(value, 0);
     }
 
-    PitchBendDecoder truncated("1", 4);
-    CHECK_EQ(truncated.GetPitchBend().size(), 4);
+    CHECK_EQ(DecodePitchBend("1", 4).size(), 4);
 
     return test::finish();
 }

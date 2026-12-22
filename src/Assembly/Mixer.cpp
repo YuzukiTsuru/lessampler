@@ -13,30 +13,22 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <limits>
 #include <numbers>
 #include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
 
+#include "Audio/Level.h"
 #include "Audio/WavFile.h"
 #include "Core/Error.h"
+#include "Core/Units.h"
 
-namespace lessampler::wavtool {
+namespace lessampler {
 
     namespace {
 
-        std::int64_t milliseconds_to_samples(double milliseconds, int sample_rate) {
-            if (!std::isfinite(milliseconds)) {
-                throw parameter_error("Wavtool segment length must be finite");
-            }
-            const double samples = std::round(std::max(0.0, milliseconds) * static_cast<double>(sample_rate) / 1000.0);
-            constexpr double max_samples = static_cast<double>(std::numeric_limits<std::int64_t>::max() / 2);
-            return static_cast<std::int64_t>(std::min(samples, max_samples));
-        }
-
-        double channel_value(const WavFrames &input, std::size_t frame, std::size_t output_channel, std::size_t output_channels) {
+        double channel_value(const InterleavedBuffer &input, std::size_t frame, std::size_t output_channel, std::size_t output_channels) {
             const auto input_channels = static_cast<std::size_t>(input.channels);
             if (input_channels == 0) {
                 return 0.0;
@@ -56,27 +48,27 @@ namespace lessampler::wavtool {
 
     }// namespace
 
-    WavBuffer WavAssembly::LoadOrCreate(const std::filesystem::path &output, int fallback_rate, int fallback_channels) {
+    InterleavedBuffer Mixer::LoadOrCreate(const std::filesystem::path &output, int fallback_rate, int fallback_channels) {
         std::error_code error;
         const bool exists = std::filesystem::exists(output, error);
         if (exists && !error) {
             const auto size = std::filesystem::file_size(output, error);
             if (!error && size > 0) {
-                auto frames = WavIO::ReadWavFrames(output);
+                auto frames = WavFile::ReadFrames(output);
                 if (frames.channels <= 0 || frames.sample_rate <= 0) {
                     throw audio_file_error("invalid output WAV layout: " + output.string());
                 }
-                return WavBuffer{std::move(frames.samples), frames.sample_rate, frames.channels};
+                return InterleavedBuffer{std::move(frames.samples), frames.sample_rate, frames.channels};
             }
         }
 
         if (fallback_rate <= 0 || fallback_channels <= 0) {
             throw audio_file_error("no valid output layout for " + output.string());
         }
-        return WavBuffer{{}, fallback_rate, fallback_channels};
+        return InterleavedBuffer{{}, fallback_rate, fallback_channels};
     }
 
-    void WavAssembly::AppendAt(WavBuffer &output, const WavSegment &segment, std::int64_t position_samples) {
+    void Mixer::AppendAt(InterleavedBuffer &output, const MixSegment &segment, std::int64_t position_samples) {
         if (output.channels <= 0 || output.sample_rate <= 0) {
             throw audio_file_error("output buffer has no valid WAV layout");
         }
@@ -84,15 +76,15 @@ namespace lessampler::wavtool {
             return;
         }
 
-        const auto length_samples = milliseconds_to_samples(segment.length_ms, output.sample_rate);
+        const auto length_samples = MillisecondsToSamples(segment.length_ms, output.sample_rate);
         if (length_samples <= 0) {
             return;
         }
 
-        std::optional<WavFrames> input;
+        std::optional<InterleavedBuffer> input;
         std::error_code error;
         if (std::filesystem::exists(segment.input, error) && !error) {
-            input = WavIO::ReadWavFrames(segment.input);
+            input = WavFile::ReadFrames(segment.input);
             if (input->sample_rate != output.sample_rate) {
                 throw audio_file_error("sample rate mismatch: " + segment.input.string() + " is " + std::to_string(input->sample_rate) +
                                        " Hz, output is " + std::to_string(output.sample_rate) + " Hz");
@@ -100,7 +92,7 @@ namespace lessampler::wavtool {
         }
 
         const auto gains = segment.envelope.GainCurve(static_cast<std::size_t>(length_samples), output.sample_rate);
-        const auto skip_samples = milliseconds_to_samples(segment.skip_ms, output.sample_rate);
+        const auto skip_samples = MillisecondsToSamples(segment.skip_ms, output.sample_rate);
 
         const std::int64_t drop = position_samples < 0 ? -position_samples : 0;
         if (drop >= length_samples) {
@@ -144,25 +136,6 @@ namespace lessampler::wavtool {
             }
             const auto output_frame = static_cast<std::size_t>(start + offset);
 
-            double source = 0.0;
-            if (input && input_index >= 0 && static_cast<std::size_t>(input_index) < input->frames()) {
-                source = channel_value(*input, static_cast<std::size_t>(input_index), 0, output_channels);
-            }
-
-            if (output_channels == 1) {
-                double sum = source;
-                if (input && input->channels > 1 && input_index >= 0 && static_cast<std::size_t>(input_index) < input->frames()) {
-                    sum = 0.0;
-                    const auto input_channels = static_cast<std::size_t>(input->channels);
-                    for (std::size_t channel = 0; channel < input_channels; ++channel) {
-                        sum += input->samples[static_cast<std::size_t>(input_index) * input_channels + channel];
-                    }
-                    sum /= static_cast<double>(input_channels);
-                }
-                output.samples[output_frame] += sum * gain;
-                continue;
-            }
-
             for (std::size_t channel = 0; channel < output_channels; ++channel) {
                 double value = 0.0;
                 if (input && input_index >= 0 && static_cast<std::size_t>(input_index) < input->frames()) {
@@ -173,7 +146,7 @@ namespace lessampler::wavtool {
         }
     }
 
-    void WavAssembly::AppendRelative(WavBuffer &output, const WavSegment &segment, double overlap_ms) {
+    void Mixer::AppendRelative(InterleavedBuffer &output, const MixSegment &segment, double overlap_ms) {
         if (output.channels <= 0 || output.sample_rate <= 0) {
             throw audio_file_error("output buffer has no valid WAV layout");
         }
@@ -183,17 +156,7 @@ namespace lessampler::wavtool {
         AppendAt(output, segment, position);
     }
 
-    double WavAssembly::Peak(std::span<const double> samples) {
-        double peak = 0.0;
-        for (double value: samples) {
-            if (std::isfinite(value)) {
-                peak = std::max(peak, std::abs(value));
-            }
-        }
-        return peak;
-    }
-
-    void WavAssembly::Write(const WavBuffer &output, const std::filesystem::path &path, double peak_limit) {
+    void Mixer::Write(const InterleavedBuffer &output, const std::filesystem::path &path, double peak_limit) {
         if (output.samples.empty() || output.channels <= 0 || output.sample_rate <= 0) {
             throw audio_file_error("refusing to write an empty WAV: " + path.string());
         }
@@ -212,7 +175,7 @@ namespace lessampler::wavtool {
             samples[i] = std::clamp(value, -1.0, 1.0);
         }
 
-        WavIO::WriteWavFrames(path, samples, output.sample_rate, output.channels);
+        WavFile::WriteFrames(path, samples, output.sample_rate, output.channels);
     }
 
-}// namespace lessampler::wavtool
+}// namespace lessampler

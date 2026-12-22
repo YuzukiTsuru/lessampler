@@ -15,12 +15,12 @@
 namespace lessampler {
 
     SampleSource::SampleSource(std::filesystem::path path)
-        : path_(std::move(path)), info_(WavIO::ProbeWav(path_)), fingerprint_(FingerprintSource(path_)) {}
+        : path_(std::move(path)), info_(WavFile::Probe(path_)), fingerprint_(FingerprintSource(path_)) {}
 
     std::span<const double> SampleSource::samples() const {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!pcm_) {
-            pcm_ = WavIO::ReadWav(path_);
+            pcm_ = WavFile::ReadMono(path_);
         }
         return pcm_->samples;
     }
