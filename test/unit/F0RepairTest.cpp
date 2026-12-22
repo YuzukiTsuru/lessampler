@@ -75,6 +75,32 @@ int main() {
     CHECK_NEAR(breathing.f0[140], 0.0, 1e-12);
     CHECK_NEAR(breathing.f0[180], 220.0, 1e-9);
 
+    // The same breath in a recording that is mostly silence tracked as voice.
+    std::vector<double> sparse(4 * 44100);
+    for (std::size_t i = 0; i < sparse.size(); ++i) {
+        sparse[i] = i < samples.size() ? samples[i] : 0.0005 * (static_cast<double>(random()) / 2147483648.0 - 1.0);
+    }
+    auto mostly_silent = steady();
+    mostly_silent.f0.assign(800, 220.0);
+    UnvoiceBreaths(mostly_silent, sparse, 44100);
+    CHECK_NEAR(mostly_silent.f0[60], 220.0, 1e-9);
+    CHECK_NEAR(mostly_silent.f0[140], 0.0, 1e-12);
+    CHECK_NEAR(mostly_silent.f0[180], 220.0, 1e-9);
+    CHECK_NEAR(mostly_silent.f0[600], 0.0, 1e-12);
+
+    // A voiced consonant hisses, but its voice bar still repeats.
+    auto buzzing = samples;
+    double last = 0.0;
+    for (std::size_t i = 26460; i < 35280; ++i) {
+        const double white = static_cast<double>(random()) / 2147483648.0 - 1.0;
+        buzzing[i] = 0.03 * std::sin(2.0 * std::numbers::pi * 220.0 * static_cast<double>(i) / 44100.0) +
+                     0.04 * (white - last);
+        last = white;
+    }
+    auto consonant = steady();
+    UnvoiceBreaths(consonant, buzzing, 44100);
+    CHECK_NEAR(consonant.f0[140], 220.0, 1e-9);
+
     // A melody has no single pitch to repair toward.
     F0Track melody;
     melody.frame_period = 5.0;

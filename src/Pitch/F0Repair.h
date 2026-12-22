@@ -29,8 +29,8 @@ namespace lessampler {
     /*
      * Remove the voicing of breaths. Trackers carry the pitch of a vowel on
      * into the breath after it, which then buzzes. Frames count as breath when
-     * the waveform does not repeat at the tracked period and is well below the
-     * voice; consonants are too short or too periodic for that.
+     * the waveform does not repeat at the tracked period, not even below 1 kHz,
+     * and is well below the voice around it. Voiced consonants still repeat.
      */
     void UnvoiceBreaths(F0Track &track, std::span<const double> samples, int sample_rate);
 

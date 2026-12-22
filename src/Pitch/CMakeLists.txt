@@ -11,6 +11,9 @@ add_library(PitchApi
 target_link_libraries(PitchApi PUBLIC
         Config
 )
+target_link_libraries(PitchApi PRIVATE
+        Audio
+)
 
 add_subdirectory(World)
 

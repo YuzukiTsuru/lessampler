@@ -20,6 +20,7 @@ namespace lessampler {
     class Biquad {
     public:
         void SetHighPass(int sample_rate, double frequency_hz, double q = 0.7071067811865476);
+        void SetLowPass(int sample_rate, double frequency_hz, double q = 0.7071067811865476);
         void SetLowShelf(int sample_rate, double frequency_hz, double gain_db);
         void SetPeaking(int sample_rate, double frequency_hz, double gain_db, double q = 1.0);
         void Reset();

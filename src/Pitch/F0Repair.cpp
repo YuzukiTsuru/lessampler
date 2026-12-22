@@ -14,7 +14,11 @@
 #include <cmath>
 #include <cstddef>
 #include <iterator>
+#include <numeric>
+#include <span>
 #include <vector>
+
+#include "Audio/Dsp/Biquad.h"
 
 namespace lessampler {
 
@@ -28,7 +32,10 @@ namespace lessampler {
         constexpr double kLongestJumpMs = 60.0;
         constexpr double kLongestGapMs = 20.0;
         constexpr double kShortestVoicedMs = 15.0;
-        constexpr double kBreathCorrelation = 0.45;
+        constexpr double kVoiceSimilarity = 0.8;
+        constexpr double kBreathSimilarity = 0.45;
+        constexpr double kBreathLowSimilarity = 0.6;
+        constexpr double kBreathReachMs = 250.0;
         // A breath stays below the first level and falls below the second.
         constexpr double kBreathCeiling = 0.3981;// -8 dB
         constexpr double kBreathLevel = 0.2512;  // -12 dB
@@ -67,6 +74,23 @@ namespace lessampler {
                 visit(begin, end);
                 begin = end;
             }
+        }
+
+        // How well a stretch repeats after the best lag in a range, up to 1.
+        double similarity_at(std::span<const double> samples, std::size_t begin, std::size_t length,
+                             std::size_t first_lag, std::size_t last_lag) {
+            const auto stretch = samples.subspan(begin, length);
+            const double power = std::inner_product(stretch.begin(), stretch.end(), stretch.begin(), 0.0);
+            double best = 0.0;
+            for (std::size_t lag = first_lag; lag <= last_lag; ++lag) {
+                const auto later = samples.subspan(begin + lag, length);
+                const double cross = std::inner_product(stretch.begin(), stretch.end(), later.begin(), 0.0);
+                const double other = std::inner_product(later.begin(), later.end(), later.begin(), 0.0);
+                if (power > 0.0 && other > 0.0) {
+                    best = std::max(best, cross / std::sqrt(power * other));
+                }
+            }
+            return best;
         }
 
     }// namespace
@@ -141,60 +165,65 @@ namespace lessampler {
         if (sample_rate <= 0 || !(track.frame_period > 0.0)) {
             return;
         }
-        // Level and similarity of two neighbouring stretches of two periods,
-        // one period apart, around every voiced frame.
-        std::vector<double> levels(f0.size(), 0.0);
-        std::vector<double> similarity(f0.size(), 1.0);
-        std::vector<double> voiced_levels;
+        // The voice bar of a voiced consonant shows up below its hiss.
+        std::vector<double> low_band(samples.begin(), samples.end());
+        Biquad high_pass;
+        Biquad low_pass;
+        high_pass.SetHighPass(sample_rate, 80.0);
+        low_pass.SetLowPass(sample_rate, 1000.0);
+        for (double &value: low_band) {
+            value = low_pass.Process(high_pass.Process(value));
+        }
+
+        struct Frame {
+            double level = 0.0;
+            double similarity = 1.0;
+            double low_similarity = 1.0;
+        };
+        std::vector<Frame> frames(f0.size());
         for (std::size_t i = 0; i < f0.size(); ++i) {
-            if (!(f0[i] > 0.0)) {
+            if (!(f0[i] > 0.0) || f0[i] >= 0.25 * sample_rate) {
                 continue;
             }
             const auto period = static_cast<std::size_t>(std::lround(sample_rate / f0[i]));
             const auto center = static_cast<std::size_t>(static_cast<double>(i) * track.frame_period * 0.001 * sample_rate);
-            const std::size_t length = 2 * period;
-            const std::size_t begin = center > 3 * period / 2 ? center - 3 * period / 2 : 0;
-            if (period == 0 || begin + length + period + 2 >= samples.size()) {
+            const std::size_t length = 3 * period;
+            const std::size_t slack = std::max<std::size_t>(1, period / 20);// The tracked period may be a little off.
+            if (center < 2 * period || center + 2 * period + slack >= samples.size()) {
                 continue;
             }
-            double power = 0.0;
-            for (std::size_t k = begin; k < begin + length; ++k) {
-                power += samples[k] * samples[k];
-            }
-            levels[i] = std::sqrt(power / static_cast<double>(length));
-            voiced_levels.push_back(levels[i]);
+            const std::size_t begin = center - 2 * period;
+            const auto stretch = samples.subspan(begin, length);
+            frames[i].level = std::sqrt(std::inner_product(stretch.begin(), stretch.end(), stretch.begin(), 0.0) /
+                                        static_cast<double>(length));
+            frames[i].similarity = similarity_at(samples, begin, length, period - slack, period + slack);
+            frames[i].low_similarity = similarity_at(low_band, begin, length, period - slack, period + slack);
+        }
 
-            // The tracked period may be off by a little.
-            const auto slack = std::max<std::size_t>(1, period / 20);
-            double best = 0.0;
-            for (std::size_t lag = period - std::min(slack, period - 1); lag <= period + slack; ++lag) {
-                double cross = 0.0;
-                double shifted = 0.0;
-                for (std::size_t k = begin; k < begin + length && k + lag < samples.size(); ++k) {
-                    cross += samples[k] * samples[k + lag];
-                    shifted += samples[k + lag] * samples[k + lag];
-                }
-                if (power > 0.0 && shifted > 0.0) {
-                    best = std::max(best, cross / std::sqrt(power * shifted));
+        // Compare with the voice next to the breath. A level for the whole
+        // recording says little, as trackers also find voice in its silence.
+        const auto reach = static_cast<std::size_t>(kBreathReachMs / track.frame_period);
+        std::vector<double> voice(f0.size(), 0.0);
+        for (std::size_t i = 0; i < f0.size(); ++i) {
+            const std::size_t end = std::min(f0.size(), i + reach + 1);
+            for (std::size_t k = i > reach ? i - reach : 0; k < end; ++k) {
+                if (f0[k] > 0.0 && frames[k].similarity > kVoiceSimilarity) {
+                    voice[i] = std::max(voice[i], frames[k].level);
                 }
             }
-            similarity[i] = best;
         }
-        if (voiced_levels.empty()) {
-            return;
-        }
-        const auto middle = voiced_levels.begin() + static_cast<std::ptrdiff_t>(voiced_levels.size() / 2);
-        std::ranges::nth_element(voiced_levels, middle);
-        const double voice = *middle;
 
         const auto breath = [&](std::size_t i) {
-            return f0[i] > 0.0 && levels[i] < kBreathCeiling * voice && similarity[i] < kBreathCorrelation;
+            return f0[i] > 0.0 && frames[i].similarity < kBreathSimilarity &&
+                   frames[i].low_similarity < kBreathLowSimilarity &&
+                   (voice[i] == 0.0 || frames[i].level < kBreathCeiling * voice[i]);
         };
         for_each_run(f0.size(), breath, [&](std::size_t begin, std::size_t end) {
-            const double quietest = *std::min_element(levels.begin() + static_cast<std::ptrdiff_t>(begin),
-                                                      levels.begin() + static_cast<std::ptrdiff_t>(end));
-            if (quietest < kBreathLevel * voice &&
-                static_cast<double>(end - begin) * track.frame_period >= kShortestBreathMs) {
+            bool deep = false;
+            for (std::size_t i = begin; i < end; ++i) {
+                deep = deep || voice[i] == 0.0 || frames[i].level < kBreathLevel * voice[i];
+            }
+            if (deep && static_cast<double>(end - begin) * track.frame_period >= kShortestBreathMs) {
                 std::fill(f0.begin() + static_cast<std::ptrdiff_t>(begin), f0.begin() + static_cast<std::ptrdiff_t>(end),
                           0.0);
             }
