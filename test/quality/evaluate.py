@@ -34,18 +34,12 @@ DEFAULT_MIN_CHUNK_RMS = 1e-3
 DEFAULT_F0_MARGIN_MS = 30.0
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "python"))
 
-from render_ust import (  # noqa: E402
-    TICKS_PER_QUARTER,
-    default_expression,
-    effective_vbr,
-    is_breath_lyric,
-    parse_ust,
-    pitch_points,
-    pitch_value,
-    vibrato_cents,
-)
+from lessampler_host.breath import is_breath_lyric  # noqa: E402
+from lessampler_host.expression import default_expression, effective_vbr  # noqa: E402
+from lessampler_host.pitch import pitch_value, vibrato_cents  # noqa: E402
+from lessampler_host.ust import TimedNote, parse_ust, pitch_points, timed_notes  # noqa: E402
 
 
 class EvaluationError(RuntimeError):
@@ -117,39 +111,22 @@ def level_metrics(samples: array) -> dict[str, float | None]:
     }
 
 
-def note_targets(ust: Path) -> list[dict[str, object]]:
+def sung_notes(ust: Path) -> list[TimedNote]:
     tempo, _, notes = parse_ust(ust)
-    if tempo <= 0.0:
-        tempo = 120.0
-    tick = 0
-    targets: list[dict[str, object]] = []
-    for note in notes:
-        try:
-            length = int(note.get("Length", "0"))
-        except ValueError:
-            continue
-        if length <= 0:
-            continue
-        start_ms = tick * 60_000.0 / (tempo * TICKS_PER_QUARTER)
-        tick += length
-        lyric = note.get("Lyric", "").strip()
-        if not lyric or lyric.upper() == "R" or is_breath_lyric(lyric):
-            continue
-        try:
-            midi = int(note.get("NoteNum", "60"))
-        except ValueError:
-            continue
-        duration_ms = length * 60_000.0 / (tempo * TICKS_PER_QUARTER)
-        targets.append(
-            {
-                "start": start_ms,
-                "end": start_ms + duration_ms,
-                "midi": midi,
-                "points": pitch_points(note),
-                "vbr": effective_vbr(note, duration_ms, default_expression()),
-            }
-        )
-    return targets
+    return [note for note in timed_notes(notes, tempo if tempo > 0.0 else 120.0) if not is_breath_lyric(note.lyric)]
+
+
+def note_targets(ust: Path) -> list[dict[str, object]]:
+    return [
+        {
+            "start": note.start_ms,
+            "end": note.end_ms,
+            "midi": note.midi,
+            "points": pitch_points(note.fields),
+            "vbr": effective_vbr(note.fields, note.duration_ms, default_expression()),
+        }
+        for note in sung_notes(ust)
+    ]
 
 
 def target_hz(note: dict[str, object], t_ms: float) -> float:
@@ -252,23 +229,7 @@ def f0_metrics(
 
 
 def seam_metrics(ust: Path, samples: array, sample_rate: int) -> dict[str, object]:
-    tempo, _, notes = parse_ust(ust)
-    if tempo <= 0.0:
-        tempo = 120.0
-    tick = 0
-    starts: list[float] = []
-    for note in notes:
-        try:
-            length = int(note.get("Length", "0"))
-        except ValueError:
-            continue
-        if length <= 0:
-            continue
-        start_ms = tick * 60_000.0 / (tempo * TICKS_PER_QUARTER)
-        tick += length
-        lyric = note.get("Lyric", "").strip()
-        if lyric and lyric.upper() != "R" and not is_breath_lyric(lyric):
-            starts.append(start_ms)
+    starts = [note.start_ms for note in sung_notes(ust)]
 
     window = max(1, int(0.002 * sample_rate))
     side_near = max(1, int(0.010 * sample_rate))
