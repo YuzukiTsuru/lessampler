@@ -130,6 +130,19 @@ python test/quality/check_artifacts.py --ust song.ust --voicebank path/to/bank r
 
 Use it on a `--master none` render. It needs numpy, prints the time and lyric of every fault, and exits with 1 when it finds any. It cannot judge the timbre of a voicebank or how expressive the singing is.
 
+A `level` fault also allows for how quiet the recording itself is there, with 6 dB for the nasal `ん`, and a soft unvoiced breath in a rest is not reported.
+
+## Marking faults by ear
+
+`test/quality/review/server.py` shows renders in the browser, with their lyrics and the faults found above, and lets you mark more:
+
+```bash
+python test/quality/check_artifacts.py --sidecar --ust song.ust --voicebank path/to/bank renders/song.wav
+python test/quality/review/server.py renders
+```
+
+Open the printed address. The page is reachable from this computer only; marks are saved in `renders/marks.json`.
+
 ## Limits
 
 - SingMOS is an automatic proxy for subjective MOS, not a replacement for a listening panel.
