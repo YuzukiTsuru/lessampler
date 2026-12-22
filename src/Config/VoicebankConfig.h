@@ -28,11 +28,10 @@ namespace lessampler {
         [[nodiscard]] Config GetConfig() const;
 
     private:
-        Config configure;
-        std::filesystem::path voice_path;
-        std::filesystem::path voice_config_path;
+        Config config_;
+        std::filesystem::path voice_dir_;
+        std::filesystem::path config_path_;
 
-    private:
         void parse_config();
     };
 

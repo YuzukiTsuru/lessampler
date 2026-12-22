@@ -28,10 +28,9 @@ namespace lessampler {
         [[nodiscard]] Config GetConfig() const;
 
     private:
-        std::filesystem::path config_file_path;
-        Config configure;
+        std::filesystem::path config_path_;
+        Config config_;
 
-    private:
         void load_or_create();
 
         void migrate_legacy_ini();

@@ -12,7 +12,6 @@
 #define LESSAMPLER_CONFIG_CONFIGREADER_H
 
 #include <filesystem>
-#include <string>
 
 #include <toml++/toml.hpp>
 
@@ -21,33 +20,16 @@
 namespace lessampler {
 
     /*
- * Apply a parsed TOML table to an existing configuration. Missing keys keep
- * their current value; invalid values raise parameter_error.
- */
-    void apply_config(const toml::table &table, Config &configure);
+     * Apply a parsed TOML table to an existing configuration. Missing keys
+     * keep their current value; invalid values raise parameter_error.
+     */
+    void ApplyConfig(const toml::table &table, Config &configure);
 
     /*
      * Resolve neural vocoder and F0 model paths relative to the config file or
      * voicebank directory that defined them.
      */
     void ResolveModelPaths(Config &configure, const std::filesystem::path &base);
-
-    /*
- * Default lessampler.less content, including comments.
- */
-    [[nodiscard]] std::string default_config_toml();
-
-    /*
- * Serialize the current configuration as TOML. Used when migrating the old
- * INI format.
- */
-    void write_config_toml(const std::filesystem::path &path, const Config &configure);
-
-    /*
- * Parse the pre-TOML lessampler.fex format. Returns false when the file cannot
- * be read or contains a value that cannot be converted.
- */
-    bool parse_legacy_ini_file(const std::filesystem::path &path, Config &configure);
 
 }// namespace lessampler
 

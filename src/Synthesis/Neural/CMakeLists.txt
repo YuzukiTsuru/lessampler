@@ -7,6 +7,8 @@ add_library(SynthesisNeural
         NeuralBackend.h
         NeuralFeatures.cpp
         NeuralFeatures.h
+        NeuralFrontend.cpp
+        NeuralFrontend.h
         NeuralModel.cpp
         NeuralModel.h
         NeuralPolisher.cpp

@@ -7,7 +7,11 @@ add_library(Config
         ConfigReader.h
         ConfigResolver.cpp
         ConfigResolver.h
+        ConfigWriter.cpp
+        ConfigWriter.h
         F0EstimatorKind.h
+        LegacyIni.cpp
+        LegacyIni.h
         NeuralFrontendKind.h
         NeuralVocoderPresetKind.h
         NeuralVocoderSpec.cpp

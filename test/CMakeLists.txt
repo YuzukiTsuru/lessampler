@@ -16,6 +16,10 @@ function(lessampler_add_test target label)
     endif ()
 endfunction()
 
+add_executable(CommandLineTest unit/CommandLineTest.cpp "${PROJECT_SOURCE_DIR}/src/App/CommandLine.cpp")
+target_link_libraries(CommandLineTest PRIVATE Core)
+lessampler_add_test(CommandLineTest unit)
+
 add_executable(PitchBendTest unit/PitchBendTest.cpp)
 target_link_libraries(PitchBendTest PRIVATE HostResampler)
 lessampler_add_test(PitchBendTest unit)
