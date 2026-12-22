@@ -3,7 +3,7 @@ title: "Rendering a UST"
 description: "The wavtool mode, the UST host, placement and envelopes."
 ---
 
-`scripts/render_ust.py` is a UTAU host. It reads a `.ust`, selects the closest `oto.ini` entry for each note, invokes `lessampler` once per note, and assembles the buffers with the same binary in wavtool mode.
+`scripts/render_ust.py` is a UTAU host; the code is the `python/lessampler_host` package. It reads a `.ust`, selects the closest `oto.ini` entry for each note, invokes `lessampler` once per note, and assembles the buffers with the same binary in wavtool mode.
 
 ## Wavtool mode
 
@@ -25,6 +25,29 @@ The envelope is piecewise linear:
 ```
 
 `%` in a UST envelope is the overlap placeholder. PBM pitch-bend shapes are not applied. UST `VBR` vibrato is applied on the note tail; plain long notes receive automatic vibrato and adjacent plain notes receive automatic portamento unless disabled. See [Expression and voice color](expression.md).
+
+## Smooth joins
+
+By default the host asks for smooth joins between notes that directly follow each other. The plan carries this as two optional fields; a plan without them renders with the classic overlap:
+
+```toml
+join = "smooth"        # default "classic"
+
+[[notes]]
+input = "note-0001.wav"
+position_ms = 440.0
+length_ms = 590.0
+connected = true       # touches the previous note
+```
+
+For each connected pair with a positive overlap:
+
+1. **Matched crossfade.** One fade over the whole overlap replaces the release of the outgoing envelope and the attack of the incoming one. Levels inside the note stay.
+2. **Phase alignment.** When both sides are voiced, the incoming waveform moves by at most half a pitch period to match the outgoing one. The note keeps its position, so timing does not drift.
+3. **Fade law.** With $r$ rising from 0 to 1 and $\rho$ the correlation of the two sides, the gains are $r$ and $1-r$ divided by $\sqrt{r^2+(1-r)^2+2\rho r(1-r)}$: equal gain for matching waveforms, equal power for unrelated ones.
+4. **Level glide.** For voiced joins the level difference, limited to 6 dB, is split between the notes and returns to each note's own level within 120 ms.
+
+Overlaps from 0 to 15 ms are extended to 15 ms by holding the outgoing note. Negative overlaps are deliberate gaps before plosives and are left alone, and notes next to a rest keep their full envelope. `--feature` uses the crossfade and the level glide; phase does not apply to mel frames. `--join classic` restores the plain envelope overlap.
 
 ## Host usage
 
@@ -63,6 +86,7 @@ python3 scripts/render_ust.py \
 - PBM pitch-bend shapes are not applied. UST `VBR` vibrato is applied on the note tail; automatic vibrato and portamento are enabled by default but skip notes with explicit UST curves.
 - `--feature` and `--polish` re-estimate features from the note WAVs. Per-note voice color is baked into those WAVs but may be weakened by the re-render.
 - A fixed/consonant region longer than the wavtool segment is capped to keep at least 30 ms of vowel; the host prints a warning for each capped note.
-- The wavtool does not phase-align segments; the overlap crossfade is the classic behaviour.
-- AutoAMP normalizes each rendered note to `0.5 * volume`, so relative dynamics are flattened; the master chain restores macro dynamics.
+- Smooth joins cover adjacent notes of the UST host. The classic 15-argument protocol sees one note at a time and keeps the plain envelope overlap.
+- With `--feature`, a large downward leap can still dip at the join.
+- Peak normalization scales each rendered note to `0.5 * volume`, so relative dynamics are flattened; the master chain restores macro dynamics.
 - Whole-song inference holds the full timeline in memory; very long songs need chunking and crossfading.

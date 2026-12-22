@@ -22,8 +22,8 @@ flowchart TD
 
 | File | Owner | Reused by |
 | --- | --- | --- |
-| `.lessaudio` | `Vocoder/World/WorldModelCache` | WORLD, neural |
-| `.lessllsm` | `Vocoder/Llsm/LlsmCache` | LLSM |
+| `.lessaudio` | `Synthesis/World/WorldModelCache` | WORLD, neural |
+| `.lessllsm` | `Synthesis/Llsm/LlsmCache` | LLSM |
 
 Both sidecars store the config fingerprint and source size and mtime. The resolved F0 estimator is part of the fingerprint. With a fixed estimator the backend stays out of the key, so WORLD and neural can share one `.lessaudio`; with `estimator = "auto"` the resolved kind follows the backend and switching backends may rebuild it. A stale or corrupt cache is discarded and rebuilt; cache writes are best-effort.
 

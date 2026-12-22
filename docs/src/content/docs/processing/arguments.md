@@ -1,9 +1,9 @@
 ---
 title: "Arguments in"
-description: "UTAU argv, UST and oto fields, and the derived RenderParams."
+description: "UTAU argv, UST and oto fields, and the derived NoteParams."
 ---
 
-This stage turns the host argv and the UST/oto fields into `RenderParams`: velocity, fixed and stretched lengths, placement, pitchbend and the effective configuration.
+This stage turns the host argv and the UST/oto fields into `NoteParams`: velocity, fixed and stretched lengths, placement, pitchbend and the effective configuration.
 
 `Application` dispatches on the first argument:
 
@@ -45,7 +45,7 @@ $$
 v=2^{p/100-1}.
 $$
 
-The Python host passes the UST `Velocity` value here, so the default 100 gives $v=1$. `libUTAU::CheckPara` then converts the raw lengths into the time map. With sample count $N_x$, sample rate $f_s$, wave length $L_w$, offset $o$, fixed part $F$, last unused $L_u$ and required length $R$:
+The Python host passes the UST `Velocity` value here, so the default 100 gives $v=1$. `BuildNoteParams` then converts the raw lengths into the time map. With sample count $N_x$, sample rate $f_s$, wave length $L_w$, offset $o$, fixed part $F$, last unused $L_u$ and required length $R$:
 
 $$
 L_w=\frac{1000N_x}{f_s},
@@ -182,6 +182,6 @@ $$
 
 `ConfigResolver` loads the global file and merges `<voicebank>/lessvoice.less`; the resolved config is cached per voicebank directory. `audio_model.backend` is `world`, `llsm` or `neural`; selecting a backend that was not compiled in throws. `[f0] estimator` is `auto`, `harvest`, `dio`, `llsm`, or `neural`; `auto` follows the backend and falls back to Harvest when the optional estimator is unavailable. `f0_mode` remains a deprecated alias.
 
-The output of this stage is `RenderParams` plus the effective `Config`.
+The output of this stage is `NoteParams` plus the effective `Config`.
 
 Next: [Source and cache](source.md).

@@ -19,23 +19,23 @@ F0 is the only axis with `auto`; it resolves against the selected backend and fa
 F0 targets keep the factory below the backends, which call it during `Prepare`:
 
 ```
-VocoderF0Api      F0Track, F0Estimator, shared resampler, RMVPE decode
-VocoderF0World    Harvest / DIO + StoneMask
-VocoderF0Llsm     Harvest initial + llsm_refine_f0   (optional)
-VocoderOnnx       shared ONNX Runtime environment    (optional)
-VocoderF0Neural   RMVPE + ONNX                       (optional)
-VocoderCommon     factory + availability
-VocoderWorld / VocoderLlsm / VocoderNeural
-Vocoder           backend factory
+PitchApi      F0Track, F0Estimator, RMVPE decode
+PitchWorld    Harvest / DIO + StoneMask
+Inference     shared ONNX Runtime environment and model cache (optional)
+PitchLlsm     Harvest + llsm_refine_f0   (optional)
+PitchRmvpe    RMVPE + ONNX               (optional)
+Pitch         factory, auto resolution, availability
+SynthesisWorld / SynthesisLlsm / SynthesisNeural
+Synthesis     backend factory, song renderer
 ```
 
-The optional F0 targets never link `VocoderCommon` back; `LlsmF0Estimator` constructs `WorldF0Estimator` directly, and `RmvpeModel` does not include the vocoder model. This keeps the target graph acyclic. The resolved estimator and its parameters are part of `Config::fingerprint()`; see [Source and cache](../processing/source.md).
+The optional F0 targets never link `Pitch` back; `LlsmF0Estimator` constructs `WorldF0Estimator` directly, and `RmvpeModel` does not include the vocoder model. This keeps the target graph acyclic. The resolved estimator and its parameters are part of `Config::fingerprint()`; see [Source and cache](../processing/source.md).
 
 ## Expression layers
 
-Voice color is not a factory axis. `RenderParams.style` carries additive clear/cry/growl weights; WORLD and LLSM apply the spectral part per output frame, and `RenderEngine` applies `GrowlShaper` after any backend. Style is synthesis-only and stays out of `Config::fingerprint()`, so changing a color or a per-note `C>Y` morph reuses the analysis cache.
+Voice color is not a factory axis. `NoteParams.style` carries additive clear/cry/growl weights; WORLD and LLSM apply the spectral part per output frame, and `RenderEngine` applies `GrowlShaper` after any backend. Style is synthesis-only and stays out of `Config::fingerprint()`, so changing a color or a per-note `C>Y` morph reuses the analysis cache.
 
-Automatic breath, vibrato, and portamento live in `scripts/render_ust.py`, not in the resampler. They need the song context that a per-note process does not have, and they only fill gaps left by explicit UST data.
+Automatic breath, vibrato, and portamento live in `python/lessampler_host`, not in the resampler. They need the song context that a per-note process does not have, and they only fill gaps left by explicit UST data.
 
 ## Caches
 
@@ -43,8 +43,8 @@ All caches are sidecars next to the source WAV. Both formats are little-endian, 
 
 | File | Owner | Contents |
 | --- | --- | --- |
-| `.lessaudio` | `Vocoder/World/WorldModelCache` | WORLD F0, spectrogram, aperiodicity; format v2 |
-| `.lessllsm` | `Vocoder/Llsm/LlsmCache` | layer-1 F0, RD, VSPHSE, VTMAGN, noise model; format v1 |
+| `.lessaudio` | `Synthesis/World/WorldModelCache` | WORLD F0, spectrogram, aperiodicity; format v2 |
+| `.lessllsm` | `Synthesis/Llsm/LlsmCache` | layer-1 F0, RD, VSPHSE, VTMAGN, noise model; format v1 |
 
 `.lessaudio` v2:
 
@@ -73,16 +73,16 @@ trailer "END2"
 For a vocoder backend:
 
 1. Add a `VocoderKind` value and config parser name.
-2. Implement `Analysis` plus `VocoderBackend::Prepare` / `Synthesize` under `src/Vocoder/<Name>/`.
+2. Implement `Analysis` plus `VocoderBackend::Prepare` / `Synthesize` under `src/Synthesis/<Name>/`.
 3. Put any persistent analysis format in the same directory and key it with the config and source fingerprints.
-4. Link the implementation into the `Vocoder` target and extend the factory.
+4. Link the implementation into the `Synthesis` target and extend the factory.
 5. Add engine-level coverage. No `Engine`, `App`, or `Host` code should include backend-specific headers.
 
 For an F0 estimator:
 
 1. Add an `F0EstimatorKind` value and parser name.
-2. Implement `F0Estimator::Estimate` as an optional target below `VocoderCommon`; do not link the factory back.
-3. Add the target to `VocoderCommon`, define its build guard on the factory target, and add it to `AvailableF0Estimators`.
+2. Implement `F0Estimator::Estimate` as an optional target below `Pitch`; do not link the factory back.
+3. Add the target to `Pitch`, define its build guard on the factory target, and add it to `AvailableF0Estimators`.
 4. Add the resolved kind, parameters, and any model identity to `Config::fingerprint()`.
 5. Add `F0EstimatorTest` coverage and update the auto-resolution table.
 

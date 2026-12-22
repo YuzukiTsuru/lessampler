@@ -76,6 +76,6 @@ flowchart TD
 
 ## Neural modeling
 
-The neural backend reuses `.lessaudio` and `WorldTransform`. `Synthesize` renders the transformed WORLD model once, then extracts NHVSing-compatible mel/F0 from that waveform; it writes no cache of its own.
+The neural backend reuses `.lessaudio` and `TransformWorld`. `Synthesize` renders the transformed WORLD model once, then extracts NHVSing-compatible mel/F0 from that waveform; it writes no cache of its own.
 
 Next: [Pitch and time](transform.md).

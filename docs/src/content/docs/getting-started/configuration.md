@@ -89,8 +89,8 @@ All caches are sidecars next to the source WAV. Both record a config fingerprint
 
 | File | Owner | Contents |
 | --- | --- | --- |
-| `.lessaudio` | `Vocoder/World/WorldModelCache` | WORLD F0, spectrogram, aperiodicity; format v2 |
-| `.lessllsm` | `Vocoder/Llsm/LlsmCache` | layer-1 F0, RD, VSPHSE, VTMAGN, noise model; format v1 |
+| `.lessaudio` | `Synthesis/World/WorldModelCache` | WORLD F0, spectrogram, aperiodicity; format v2 |
+| `.lessllsm` | `Synthesis/Llsm/LlsmCache` | layer-1 F0, RD, VSPHSE, VTMAGN, noise model; format v1 |
 
 The WORLD backend loads or rebuilds `.lessaudio`; the LLSM backend uses `.lessllsm` and never writes `.lessaudio`. The neural backend reuses `.lessaudio` and writes no cache of its own. Cache writes are best-effort: a read-only voicebank still renders, and batch modeling reports real analysis errors.
 

@@ -82,7 +82,7 @@ WORLD is always built. LLSM (`libllsm2`, GPLv3) and the neural backend are optio
 
 ## Rendering a UST
 
-`scripts/render_ust.py` renders a `.ust` with `lessampler` and assembles the notes with the same binary in wavtool mode. The host applies preutterance/overlap placement, UST envelopes, velocity, `prefix.map` pitch folders, and the oto cutoff:
+`scripts/render_ust.py` (implemented in `python/lessampler_host`) renders a `.ust` with `lessampler` and assembles the notes with the same binary in wavtool mode. The host applies preutterance/overlap placement, UST envelopes, velocity, `prefix.map` pitch folders, and the oto cutoff. Touching notes are crossfaded, phase-aligned and level-matched; `--join classic` turns that off:
 
 ```bash
 ./scripts/render_data.sh

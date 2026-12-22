@@ -9,14 +9,14 @@ Backend, assembly, F0 estimator and voice color are independent choices. [Choosi
 
 ```mermaid
 flowchart TD
-    A["argv, UST, oto and lessampler.less"] --> B["RenderParams"]
+    A["argv, UST, oto and lessampler.less"] --> B["NoteParams"]
     B --> C["SampleSource and cache key"]
     C --> D["selected F0 estimator"]
     D --> E["WORLD, LLSM or neural modeling"]
     E --> F["analysis cache"]
     F --> G["pitch and time modification"]
     G --> H["single-frame synthesis"]
-    H --> I["growl, de-click, AutoAMP and WAV"]
+    H --> I["growl, de-click, peak normalization and WAV"]
 ```
 
 ## Steps

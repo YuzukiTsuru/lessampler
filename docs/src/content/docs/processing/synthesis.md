@@ -19,7 +19,7 @@ $$
 y[n]=\sum_{\omega}H(\omega)\cos\left(\omega n+\phi_\omega\right)+\text{noise}[n].
 $$
 
-Each frame contributes its harmonic and noise terms; `WorldSynthesizer` drives WORLD's realtime synthesizer with a 64-sample buffer and overlap-adds the frames into the output vector. WORLD renders the interval of frame `k-1` when frame `k` is added, so the driver adds the final frame once more and drains it; otherwise every note ends with a 0-7 ms exact-zero tail. A 1.5 ms raised-cosine fade is applied to both note edges before the per-note gain stage. Clear and cry have already been folded into $P_s$ and $A$ by the transform.
+Each frame contributes its harmonic and noise terms; `SynthesizeWorld` drives WORLD's realtime synthesizer with a 64-sample buffer and overlap-adds the frames into the output vector. WORLD renders the interval of frame `k-1` when frame `k` is added, so the driver adds the final frame once more and drains it; otherwise every note ends with a 0-7 ms exact-zero tail. A 1.5 ms raised-cosine fade is applied to both note edges before the per-note gain stage. Clear and cry have already been folded into $P_s$ and $A$ by the transform.
 
 ## LLSM
 
@@ -39,6 +39,6 @@ The per-note neural path extracts 128-bin log-mel from the preliminary WORLD wav
 
 ## Growl and the per-note chain
 
-`RenderEngine` runs `GrowlShaper` on the backend output before de-clicking and AutoAMP. It applies a 27 Hz amplitude modulation (up to 35% depth) and a bounded `tanh` saturation whose drive follows the growl weight. The phase restarts at every note, and a note that morphs out of growl returns exactly to the dry backend output. Because it is a post-shaper, WORLD, LLSM, and the neural backend share the same growl behavior.
+`RenderEngine` runs `GrowlShaper` on the backend output before de-clicking and peak normalization. It applies a 27 Hz amplitude modulation (up to 35% depth) and a bounded `tanh` saturation whose drive follows the growl weight. The phase restarts at every note, and a note that morphs out of growl returns exactly to the dry backend output. Because it is a post-shaper, WORLD, LLSM, and the neural backend share the same growl behavior.
 
 Next: [Output](output.md).
