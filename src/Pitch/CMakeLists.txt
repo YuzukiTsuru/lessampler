@@ -1,6 +1,8 @@
 # The factory sits on top of the estimators; none of them links it back.
 add_library(PitchApi
         F0Estimator.h
+        F0Repair.cpp
+        F0Repair.h
         F0Track.cpp
         F0Track.h
         Rmvpe/RmvpeDecode.cpp

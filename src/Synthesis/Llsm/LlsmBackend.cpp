@@ -20,12 +20,14 @@
 #include <utility>
 #include <vector>
 
+#include "Audio/Dsp/NoiseReducer.h"
 #include "Audio/WavFile.h"
 #include "Core/Error.h"
 #include "Core/Log.h"
 #include "Core/Timer.h"
 #include "Core/VoiceStyle.h"
 #include "Pitch/F0EstimatorFactory.h"
+#include "Pitch/F0Repair.h"
 #include "Synthesis/Llsm/LlsmCache.h"
 #include "Synthesis/UtauTimeMap.h"
 
@@ -330,7 +332,7 @@ namespace lessampler {
                     return std::make_shared<LlsmAnalysis>(std::move(source), std::move(f0), frame_period, fs);
                 }
 
-                std::span<const double> samples = request.source.samples();
+                const auto samples = ReduceNoise(request.source.samples(), fs);
                 if (samples.empty()) {
                     throw parameter_error("Empty audio input");
                 }
@@ -341,6 +343,8 @@ namespace lessampler {
                 if (track.f0.empty()) {
                     throw parameter_error("LLSM F0 estimation produced no frames");
                 }
+                RepairF0Track(track);
+                UnvoiceBreaths(track, samples, fs);
                 frame_period = track.frame_period;
                 LOG_INFO << timer.GetTimer("LLSM F0 Estimation: ");
 

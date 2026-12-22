@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "Audio/Dsp/NoiseReducer.h"
 #include "Audio/PeakNormalizer.h"
 #include "Core/Log.h"
 #include "Pitch/F0EstimatorFactory.h"
@@ -32,12 +33,9 @@ namespace lessampler {
             }
         }
 
-        std::span<const double> samples = source.samples();
-        std::vector<double> amplified;
+        auto samples = ReduceNoise(source.samples(), source.info().sample_rate);
         if (resolved.model_amp != 0.0) {
-            amplified.assign(samples.begin(), samples.end());
-            NormalizePeak(amplified, resolved.model_amp);
-            samples = amplified;
+            NormalizePeak(samples, resolved.model_amp);
         }
 
         auto model = AnalyzeWorld(samples, source.info().sample_rate, resolved, max_workers);

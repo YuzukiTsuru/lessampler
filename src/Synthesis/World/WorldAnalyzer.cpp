@@ -23,6 +23,7 @@
 #include "Core/Log.h"
 #include "Core/Timer.h"
 #include "Pitch/F0EstimatorFactory.h"
+#include "Pitch/F0Repair.h"
 
 namespace lessampler {
 
@@ -127,6 +128,8 @@ namespace lessampler {
         const auto f0_config = ResolveF0EstimatorConfig(configure, configure.vocoder);
         const auto estimator = CreateF0Estimator(f0_config.f0_estimator, f0_config);
         auto track = estimator->Estimate(samples, sample_rate, f0_config);
+        RepairF0Track(track);
+        UnvoiceBreaths(track, samples, sample_rate);
         model.frame_period = track.frame_period;
         model.f0 = std::move(track.f0);
         LOG_EVAL << timer.GetTimer("F0 Estimation: ");

@@ -74,6 +74,14 @@ add_executable(WorldTransformTest unit/WorldTransformTest.cpp)
 target_link_libraries(WorldTransformTest PRIVATE Synthesis)
 lessampler_add_test(WorldTransformTest unit)
 
+add_executable(NoiseReducerTest unit/NoiseReducerTest.cpp)
+target_link_libraries(NoiseReducerTest PRIVATE Audio)
+lessampler_add_test(NoiseReducerTest unit)
+
+add_executable(F0RepairTest unit/F0RepairTest.cpp)
+target_link_libraries(F0RepairTest PRIVATE PitchApi)
+lessampler_add_test(F0RepairTest unit)
+
 add_executable(PeakNormalizerTest unit/PeakNormalizerTest.cpp)
 target_link_libraries(PeakNormalizerTest PRIVATE Synthesis)
 lessampler_add_test(PeakNormalizerTest unit)
