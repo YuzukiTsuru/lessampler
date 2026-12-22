@@ -1,5 +1,6 @@
 #include "TestSupport.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -73,6 +74,53 @@ int main() {
     sibilant.insert(sibilant.end(), quiet_vowel.begin(), quiet_vowel.end());
     LevelNote(sibilant, kRate, 150.0, 1.0);
     CHECK(decibels(SustainedLevel(std::span(sibilant).first(consonant), kRate) / level) < -4.0);
+
+    // The own vowel is at its level from its start, not only when the fixed
+    // part ends: loud vowel, short gap, quiet vowel.
+    auto syllable = tone(0.6, 0.12);
+    syllable.resize(syllable.size() + static_cast<std::size_t>(0.06 * kRate), 0.0);
+    const auto onset = syllable.size();
+    const auto own = tone(0.25, 0.4);
+    syllable.insert(syllable.end(), own.begin(), own.end());
+    LevelNote(syllable, kRate, 300.0, 1.0);
+    const auto after = static_cast<std::size_t>(0.03 * kRate);
+    CHECK_NEAR(decibels(SustainedLevel(std::span(syllable).subspan(onset + after, 2 * after), kRate) / level), 0.0, 1.5);
+
+    // A quiet nasal before the vowel is raised, a lead-in from silence is not.
+    for (const bool lead_in: {false, true}) {
+        auto entry = tone(0.02, 0.3);
+        if (lead_in) {
+            std::fill_n(entry.begin(), entry.size() / 10, 0.0);
+        }
+        const auto quiet = entry.size() / 3;
+        const auto vowel = tone(0.25, 0.4);
+        entry.insert(entry.end(), vowel.begin(), vowel.end());
+        const auto before = std::vector<double>(entry);
+        LevelNote(entry, kRate, 300.0, 1.0);
+        const auto change = [&](std::size_t begin, std::size_t length) {
+            return decibels(SustainedLevel(std::span(entry).subspan(begin, length), kRate) /
+                            SustainedLevel(std::span(before).subspan(begin, length), kRate));
+        };
+        const double raised = change(quiet / 2, quiet / 2) - change(before.size() - quiet, quiet);
+        CHECK(lead_in ? std::abs(raised) < 1.0 : raised > 6.0);
+    }
+
+    // A breathy vowel is still a vowel: more hiss than voice, and quiet.
+    auto breathy = tone(0.5, 0.3);
+    const auto whisper = breathy.size();
+    const auto voice = tone(0.15, 0.3);
+    std::mt19937 rasp(6);
+    double previous = 0.0;
+    for (const double value: voice) {
+        const double white = static_cast<double>(rasp()) / 2147483648.0 - 1.0;
+        breathy.push_back(value + 0.035 * (white - previous));
+        previous = white;
+    }
+    const double difference = decibels(SustainedLevel(std::span(breathy).subspan(whisper), kRate) /
+                                       SustainedLevel(std::span(breathy).first(whisper / 3), kRate));
+    LevelNote(breathy, kRate, 300.0, 1.0);
+    CHECK(decibels(SustainedLevel(std::span(breathy).subspan(whisper), kRate) /
+                   SustainedLevel(std::span(breathy).first(whisper / 3), kRate)) > difference + 3.0);
 
     // A breath after a vowel keeps its recorded distance to the vowel.
     auto sigh = tone(0.3, 0.3);

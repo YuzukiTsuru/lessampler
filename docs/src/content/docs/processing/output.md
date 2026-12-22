@@ -10,7 +10,7 @@ After synthesis, the note is leveled and written; the host then assembles the no
 $$
 g_{\text{part}}=v_{\text{vol}}\cdot\operatorname{clamp}\left(\frac{L_0}{L_{\text{part}}},\frac{g_0}{k},k\,g_0\right),
 \qquad
-g_0=\frac{0.5}{\max_n\left|y[n]\right|},\quad k=9\ \text{dB}.
+g_0=\frac{0.5}{\max_n\left|y[n]\right|},\quad k=12\ \text{dB}.
 $$
 
 $L_{\text{part}}$ is a K-weighted (ITU-R BS.1770) level. A VCV sample starts inside the previous vowel, so that vowel and the note's own vowel after the fixed part are measured separately, and the gain glides from one to the other across the consonant. A quiet vowel therefore does not lift its consonant. Three rules refine the curve:

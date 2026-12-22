@@ -26,11 +26,18 @@ namespace lessampler {
         constexpr double kPeakReference = 0.5;
         // About what an average vowel measures with its peak at the reference.
         constexpr double kTargetLevel = 0.18;
-        constexpr double kMaximumChange = 2.8184;// 9 dB
+        constexpr double kMaximumChange = 3.9811;// 12 dB
         constexpr double kMinimumPartMs = 40.0;
+        constexpr double kQuietestHead = 0.1778;// -15 dB
+        constexpr double kOpeningSeconds = 0.005;
+        constexpr double kSilentOpening = 0.5012;// -6 dB
         // The previous vowel fills about this much of the fixed part.
         constexpr double kHeadFraction = 0.4;
-        constexpr double kVoicedCorrelation = 0.6;
+        // Least power of the own vowel next to its level, and most hiss in it.
+        constexpr double kVowelPower = 0.0631;// -12 dB
+        constexpr double kVowelHiss = 0.5;
+        constexpr double kVowelChange = 0.7;
+        constexpr double kVoicedCorrelation = 0.75;
         constexpr double kWindowSeconds = 0.020;
         constexpr double kGatePower = 0.1;// -10 dB
 
@@ -78,14 +85,23 @@ namespace lessampler {
         }
 
         // Whether the middle of the span repeats at a pitch of 70 to 1000 Hz.
-        bool is_voiced(std::span<const double> samples, int sample_rate) {
+        bool is_voiced(std::span<const double> source, int sample_rate) {
+            // A breathy vowel hisses above its voice, a breath has none below.
+            std::vector<double> samples(source.begin(), source.end());
+            Biquad high_pass;
+            Biquad low_pass;
+            high_pass.SetHighPass(sample_rate, 80.0);
+            low_pass.SetLowPass(sample_rate, 1000.0);
+            for (double &value: samples) {
+                value = low_pass.Process(high_pass.Process(std::isfinite(value) ? value : 0.0));
+            }
             // 8 kHz is enough to find a pitch and keeps the search cheap.
             const auto step = std::max<std::size_t>(1, static_cast<std::size_t>(sample_rate) / 8000);
             std::vector<double> low;
             low.reserve(samples.size() / step);
             for (std::size_t start = 0; start + step <= samples.size(); start += step) {
                 double sum = 0.0;
-                for (const double value: samples.subspan(start, step)) {
+                for (const double value: std::span(samples).subspan(start, step)) {
                     sum += std::isfinite(value) ? value : 0.0;
                 }
                 low.push_back(sum / static_cast<double>(step));
@@ -197,7 +213,13 @@ namespace lessampler {
         const auto toward_target = [&](double measured) {
             return std::clamp(kTargetLevel / measured, reference / kMaximumChange, reference * kMaximumChange);
         };
-        const double head_level = voiced_head ? SustainedLevel(head, sample_rate) : 0.0;
+        // A far quieter head that rises out of silence is the lead-in of a note
+        // after a rest. The end of a nasal or vowel is there from the start.
+        const double loudness_head = voiced_head ? SustainedLevel(head, sample_rate) : 0.0;
+        const auto opening = head.first(std::min(head.size(), static_cast<std::size_t>(kOpeningSeconds * sample_rate)));
+        const bool lead_in = voiced && loudness_head < kQuietestHead * level &&
+                             RootMeanSquare(opening) < kSilentOpening * RootMeanSquare(head);
+        const double head_level = lead_in ? 0.0 : loudness_head;
         const double head_gain = head_level > 0.0 ? toward_target(head_level) : toward_target(level);
         // A breath after a vowel keeps its recorded distance to that vowel.
         const double sustain_gain = voiced ? toward_target(level) : head_gain;
@@ -222,12 +244,22 @@ namespace lessampler {
 
         const auto start_frame = start / hop;
         const auto head_frame = head.size() / hop;
+        // The own vowel starts well before the fixed part ends, and has to be
+        // at its level there: after the consonant, or without one at a usual
+        // place for the change from vowel to vowel.
+        auto vowel_frame = start_frame;
+        while (vowel_frame > head_frame && power[vowel_frame - 1] > kVowelPower * level * level &&
+               hiss[vowel_frame - 1] < kVowelHiss * power[vowel_frame - 1]) {
+            --vowel_frame;
+        }
+        vowel_frame = std::clamp(vowel_frame, static_cast<std::size_t>(kVowelChange * static_cast<double>(start_frame)),
+                                 start_frame);
         std::vector<double> gains(frames);
         for (std::size_t i = 0; i < frames; ++i) {
-            const double position = i >= start_frame || start_frame == head_frame ? 1.0
-                                    : i <= head_frame                             ? 0.0
-                                                                                  : static_cast<double>(i - head_frame) /
-                                                                                            static_cast<double>(start_frame - head_frame);
+            const double position = i >= vowel_frame  ? 1.0
+                                    : i <= head_frame ? 0.0
+                                                      : static_cast<double>(i - head_frame) /
+                                                                static_cast<double>(vowel_frame - head_frame);
             double gain = std::exp(std::lerp(std::log(head_gain), std::log(sustain_gain), position));
             const double slow = std::sqrt(slow_power[i]);
             if (voiced && i >= start_frame && slow > 0.0) {
