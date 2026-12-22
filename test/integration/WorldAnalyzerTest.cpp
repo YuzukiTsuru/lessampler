@@ -9,7 +9,6 @@
 #include "Audio/WavFile.h"
 #include "Config/Config.h"
 #include "Synthesis/World/WorldAnalyzer.h"
-#include "Synthesis/World/WorldAnalyzer.h"
 
 using namespace lessampler;
 

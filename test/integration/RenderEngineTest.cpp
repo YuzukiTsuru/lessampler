@@ -88,6 +88,7 @@ namespace {
         return BuildNoteParams(ResamplerProtocol::Parse(args), info);
     }
 
+#if defined(LESSAMPLER_ENABLE_LLSM)
     // Standard deviation of the voiced F0 in cents, away from the note edges.
     double pitch_spread(std::span<const double> samples, int fs) {
         const auto config = ResolveF0EstimatorConfig(Config{}, VocoderKind::world);
@@ -108,6 +109,7 @@ namespace {
         }
         return std::sqrt(variance);
     }
+#endif
 
     void check_render(const AudioBuffer &result, const NoteParams &params, int fs,
                       double expected_pitch) {
