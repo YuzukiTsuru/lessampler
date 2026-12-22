@@ -24,6 +24,7 @@
 #include "Core/Timer.h"
 #include "Pitch/F0EstimatorFactory.h"
 #include "Pitch/F0Repair.h"
+#include "Synthesis/World/BreathyVoice.h"
 
 namespace lessampler {
 
@@ -140,6 +141,7 @@ namespace lessampler {
 
         timer.SetTimer();
         estimate_aperiodicity(samples, track.time_axis, configure, max_workers, model);
+        RestoreBreathyVoice(samples, model);
         LOG_EVAL << timer.GetTimer("Aperiodicity Estimation: ");
         return model;
     }

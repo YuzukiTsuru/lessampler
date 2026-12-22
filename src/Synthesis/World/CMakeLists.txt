@@ -1,4 +1,6 @@
 add_library(SynthesisWorld
+        BreathyVoice.cpp
+        BreathyVoice.h
         WorldAnalyzer.cpp
         WorldAnalyzer.h
         WorldBackend.cpp

@@ -53,6 +53,8 @@ flowchart TD
     F --> G
 ```
 
+D4C measures $A$ from 3 kHz up, so a voice fading into breath would hum below that. For frames that repeat poorly between 1 and 3 kHz, $A$ is raised there to the share of noise measured in the waveform; clear voice is not touched.
+
 D4C processes frames in a fixed eight-block partition. The random-safeguard sequence is independent of the worker count, so the analysis is reproducible; `max_workers` changes concurrency only. The result is `WorldModel`: F0, spectrogram, aperiodicity, sample rate, frame period, FFT size and `w_length`.
 
 ## LLSM modeling

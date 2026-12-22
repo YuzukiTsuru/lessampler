@@ -24,7 +24,7 @@ namespace lessampler {
 
         // Bump when the source cleanup or an estimator changes its output
         // without a config field changing, so persisted analyses are rebuilt.
-        constexpr std::string_view f0_estimator_version = "f0-v4";
+        constexpr std::string_view f0_estimator_version = "f0-v5";
 
         std::uint64_t fnv1a(std::string_view data) {
             std::uint64_t hash = 1469598103934665603ULL;

@@ -5,6 +5,8 @@ add_library(PitchApi
         F0Repair.h
         F0Track.cpp
         F0Track.h
+        Periodicity.cpp
+        Periodicity.h
         Rmvpe/RmvpeDecode.cpp
         Rmvpe/RmvpeDecode.h
 )

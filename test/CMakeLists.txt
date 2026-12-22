@@ -74,6 +74,10 @@ add_executable(WorldTransformTest unit/WorldTransformTest.cpp)
 target_link_libraries(WorldTransformTest PRIVATE Synthesis)
 lessampler_add_test(WorldTransformTest unit)
 
+add_executable(BreathyVoiceTest unit/BreathyVoiceTest.cpp)
+target_link_libraries(BreathyVoiceTest PRIVATE Synthesis)
+lessampler_add_test(BreathyVoiceTest unit)
+
 add_executable(NoiseReducerTest unit/NoiseReducerTest.cpp)
 target_link_libraries(NoiseReducerTest PRIVATE Audio)
 lessampler_add_test(NoiseReducerTest unit)

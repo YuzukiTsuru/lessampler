@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "Audio/Dsp/Biquad.h"
+#include "Pitch/Periodicity.h"
 
 namespace lessampler {
 
@@ -74,23 +75,6 @@ namespace lessampler {
                 visit(begin, end);
                 begin = end;
             }
-        }
-
-        // How well a stretch repeats after the best lag in a range, up to 1.
-        double similarity_at(std::span<const double> samples, std::size_t begin, std::size_t length,
-                             std::size_t first_lag, std::size_t last_lag) {
-            const auto stretch = samples.subspan(begin, length);
-            const double power = std::inner_product(stretch.begin(), stretch.end(), stretch.begin(), 0.0);
-            double best = 0.0;
-            for (std::size_t lag = first_lag; lag <= last_lag; ++lag) {
-                const auto later = samples.subspan(begin + lag, length);
-                const double cross = std::inner_product(stretch.begin(), stretch.end(), later.begin(), 0.0);
-                const double other = std::inner_product(later.begin(), later.end(), later.begin(), 0.0);
-                if (power > 0.0 && other > 0.0) {
-                    best = std::max(best, cross / std::sqrt(power * other));
-                }
-            }
-            return best;
         }
 
     }// namespace
@@ -196,8 +180,8 @@ namespace lessampler {
             const auto stretch = samples.subspan(begin, length);
             frames[i].level = std::sqrt(std::inner_product(stretch.begin(), stretch.end(), stretch.begin(), 0.0) /
                                         static_cast<double>(length));
-            frames[i].similarity = similarity_at(samples, begin, length, period - slack, period + slack);
-            frames[i].low_similarity = similarity_at(low_band, begin, length, period - slack, period + slack);
+            frames[i].similarity = PeriodSimilarity(samples, begin, length, period - slack, period + slack);
+            frames[i].low_similarity = PeriodSimilarity(low_band, begin, length, period - slack, period + slack);
         }
 
         // Compare with the voice next to the breath. A level for the whole
