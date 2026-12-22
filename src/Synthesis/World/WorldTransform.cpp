@@ -24,14 +24,9 @@
 namespace lessampler {
 
     WorldModel TransformWorld(const WorldModel &source, const NoteParams &params) {
-        // Center the source contour on the note pitch.
-        const double source_mean_f0 = SteadyMeanF0(source.f0);
         std::vector<double> f0 = source.f0;
-        for (double &value: f0) {
-            if (value != 0.0) {
-                value = source_mean_f0 == 0.0 ? params.target_f0 : value * (params.target_f0 / source_mean_f0);
-            }
-        }
+        CenterF0(f0, params.target_f0);
+        const double source_mean_f0 = SteadyMeanF0(source.f0);
 
         if (params.required_frame <= 0) {
             throw parameter_error("The target audio frame length is 0");

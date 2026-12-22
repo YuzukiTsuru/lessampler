@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <span>
 #include <string>
 #include <string_view>
@@ -85,6 +86,27 @@ namespace {
 
         const AudioInfo info = source.audio_info(Config{}.audio_model_frame_period);
         return BuildNoteParams(ResamplerProtocol::Parse(args), info);
+    }
+
+    // Standard deviation of the voiced F0 in cents, away from the note edges.
+    double pitch_spread(std::span<const double> samples, int fs) {
+        const auto config = ResolveF0EstimatorConfig(Config{}, VocoderKind::world);
+        const auto track = CreateF0Estimator(config.f0_estimator, config)->Estimate(samples, fs, config);
+        std::vector<double> cents;
+        for (std::size_t i = track.f0.size() / 5; i < track.f0.size() * 4 / 5; ++i) {
+            if (track.f0[i] > 0.0) {
+                cents.push_back(1200.0 * std::log2(track.f0[i] / 440.0));
+            }
+        }
+        double mean = 0.0;
+        for (double value: cents) {
+            mean += value / static_cast<double>(cents.size());
+        }
+        double variance = 0.0;
+        for (double value: cents) {
+            variance += (value - mean) * (value - mean) / static_cast<double>(cents.size());
+        }
+        return std::sqrt(variance);
     }
 
     void check_render(const AudioBuffer &result, const NoteParams &params, int fs,
@@ -227,6 +249,18 @@ int main() {
     REQUIRE(llsm_analysis != nullptr);
     const auto llsm_result = llsm_backend->Synthesize({*llsm_analysis, params});
     check_render(llsm_result, params, source.info().sample_rate, 440.0);
+
+    // Modulation scales the source contour once: 50% keeps half of it.
+    auto modulated = params;
+    modulated.modulation = 100;
+    const auto full_contour = llsm_backend->Synthesize({*llsm_analysis, modulated});
+    modulated.modulation = 50;
+    const auto half_contour = llsm_backend->Synthesize({*llsm_analysis, modulated});
+    const double full_spread = pitch_spread(full_contour.samples, full_contour.sample_rate);
+    const double half_spread = pitch_spread(half_contour.samples, half_contour.sample_rate);
+    std::cout << "LLSM contour spread: " << full_spread << " / " << half_spread << " cents\n";
+    CHECK(full_spread > 5.0);
+    CHECK_NEAR(half_spread / full_spread, 0.5, 0.1);
 
     auto llsm_clear = params;
     llsm_clear.style.from_flags = true;

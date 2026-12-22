@@ -262,20 +262,6 @@ namespace lessampler {
             }
         }
 
-        void EqualizePitch(std::span<double> f0, const NoteParams &shine) {
-            const double average = SteadyMeanF0(f0);
-            for (double &value: f0) {
-                if (value == 0.0) {
-                    continue;
-                }
-                if (average == 0.0) {
-                    value = shine.target_f0;
-                } else {
-                    value = ((value - average) * shine.modulation / 100.0 + average) * (shine.target_f0 / average);
-                }
-            }
-        }
-
         class LlsmAnalysis final : public Analysis {
         public:
             LlsmAnalysis(LlsmChunkPtr chunk, std::vector<double> f0, double frame_period, int fs)
@@ -436,7 +422,7 @@ namespace lessampler {
                 const int fs = analysis.fs();
                 Timer timer;
 
-                EqualizePitch(f0, params);
+                CenterF0(f0, params.target_f0);
                 double average_f0 = SteadyMeanF0(f0);
                 if (!(average_f0 > 0.0)) {
                     average_f0 = params.target_f0 > 0.0 ? params.target_f0 : 1.0;

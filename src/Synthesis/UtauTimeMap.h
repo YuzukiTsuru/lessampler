@@ -44,6 +44,12 @@ namespace lessampler {
      */
     [[nodiscard]] double SteadyMeanF0(std::span<const double> f0);
 
+    /*
+     * Scale a contour so its steady mean lands on target_f0. The shape is
+     * kept: modulation is applied once, later, per output frame.
+     */
+    void CenterF0(std::span<double> f0, double target_f0);
+
 }// namespace lessampler
 
 #endif//LESSAMPLER_SYNTHESIS_UTAUTIMEMAP_H

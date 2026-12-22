@@ -73,4 +73,13 @@ namespace lessampler {
         return weight_sum > 0.0 ? sum / weight_sum : 0.0;
     }
 
+    void CenterF0(std::span<double> f0, double target_f0) {
+        const double mean = SteadyMeanF0(f0);
+        for (double &value: f0) {
+            if (value != 0.0) {
+                value = mean == 0.0 ? target_f0 : value * (target_f0 / mean);
+            }
+        }
+    }
+
 }// namespace lessampler
