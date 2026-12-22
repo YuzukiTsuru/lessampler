@@ -209,6 +209,14 @@ if (Python3_Interpreter_FOUND)
             TIMEOUT 60
     )
 
+    add_test(NAME ReviewServerTest
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/python/test_review_server.py")
+    set_tests_properties(ReviewServerTest PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+            LABELS "unit"
+            TIMEOUT 60
+    )
+
     add_test(NAME PlacementTest
             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/python/test_placement.py")
     set_tests_properties(PlacementTest PROPERTIES

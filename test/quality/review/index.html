@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Render review</title>
+<style>
+:root { --bg:#f6f6f3; --panel:#fff; --ink:#20242a; --dim:#667; --line:#d9d9d2; --wave:#4a6a8a; --mark:#c8431f; --auto:#a98200; --play:#111; }
+@media (prefers-color-scheme: dark) { :root { --bg:#17191c; --panel:#202327; --ink:#e8e8e4; --dim:#9aa; --line:#363a40; --wave:#7fa6cc; --mark:#ff7a52; --auto:#e2b93b; --play:#fff; } }
+* { box-sizing:border-box; }
+body { margin:0; padding:20px; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, sans-serif; }
+main { max-width:1200px; margin:auto; display:grid; gap:14px; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+label { color:var(--dim); }
+select, button, input { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 11px; }
+select { max-width:260px; }
+button { cursor:pointer; }
+button:hover { border-color:var(--ink); }
+:focus-visible { outline:2px solid var(--wave); outline-offset:1px; }
+#play { min-width:86px; font-weight:600; }
+#time { font-variant-numeric:tabular-nums; font-size:20px; min-width:150px; }
+canvas { display:block; width:100%; background:var(--panel); border:1px solid var(--line); border-radius:6px; touch-action:none; }
+#wave { height:230px; cursor:crosshair; } #overview { height:54px; cursor:pointer; }
+.kinds button { border-color:var(--mark); }
+#status { color:var(--dim); min-height:1.4em; }
+table { width:100%; border-collapse:collapse; }
+td, th { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; font-variant-numeric:tabular-nums; }
+th { color:var(--dim); font-weight:500; }
+td input { width:100%; }
+.auto td { color:var(--dim); }
+.tag { color:var(--mark); font-weight:600; } .auto .tag { color:var(--auto); }
+small { color:var(--dim); }
+</style>
+<main>
+  <div class="row">
+    <label for="render">Listen to</label><select id="render"></select>
+    <label for="other">compare with</label><select id="other"></select>
+    <button id="swap" title="Key B">Switch (B)</button>
+    <span id="which"></span>
+  </div>
+  <canvas id="overview" aria-label="Whole song; click to jump"></canvas>
+  <canvas id="wave" aria-label="Waveform; drag to select a bad part"></canvas>
+  <div class="row">
+    <button id="play">Play</button><span id="time">0.00 s</span>
+    <button id="back">−2 s</button><button id="again">Repeat selection</button>
+    <button id="in">Zoom in</button><button id="out">Zoom out</button>
+    <label><input type="checkbox" id="slow"> half speed</label>
+  </div>
+  <div class="row kinds" id="kinds"><span>What is wrong here?</span></div>
+  <div id="status" role="status">Drag over the bad part, then click what is wrong. Without a selection, the last 0.8 s you heard are marked.</div>
+  <table><thead><tr><th>From</th><th>To</th><th>Fault</th><th>Lyric</th><th style="width:40%">Your note</th><th></th></tr></thead><tbody id="list"></tbody></table>
+  <small>Space plays and pauses, arrow keys jump 1 s, keys 1–9 mark a fault, B switches between the two files at the same moment. Everything is saved at once.</small>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KINDS = ["pop", "weak", "too loud", "hiss", "buzz", "wrong pitch", "strange voice", "bad join", "other"];
+const audio = new Audio(); audio.preservesPitch = true;
+let names = [], current = "", data = {notes:[], faults:[], marks:[]}, peaks = [], duration = 1;
+let view = [0, 8], selection = null, looping = false, loading = 0, saving = Promise.resolve();
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name);
+const say = text => { $("status").textContent = text; };
+const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
+const PEAK_S = 0.0025;
+
+async function getJson(url) { const r = await fetch(url); if (!r.ok) throw new Error((await r.json()).error); return r.json(); }
+
+async function open(name, keepTime) {
+  const turn = ++loading, at = keepTime ? audio.currentTime : 0, playing = !audio.paused;
+  say(`Loading ${name}…`); audio.pause();
+  await saving;
+  const [info, bytes] = await Promise.all([getJson("/api/render/" + encodeURIComponent(name)),
+    fetch("/audio/" + encodeURIComponent(name)).then(r => r.arrayBuffer())]);
+  const url = URL.createObjectURL(new Blob([bytes], {type:"audio/wav"}));
+  const sound = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
+  if (turn !== loading) { URL.revokeObjectURL(url); return; }
+  if (audio.src) URL.revokeObjectURL(audio.src);
+  audio.src = url; audio.playbackRate = $("slow").checked ? 0.5 : 1;
+  current = name; data = info; duration = sound.duration;
+  const x = sound.getChannelData(0), step = Math.round(sound.sampleRate * PEAK_S);
+  peaks = new Float32Array(Math.ceil(x.length / step));
+  for (let i = 0; i < x.length; i++) { const k = (i / step) | 0, v = Math.abs(x[i]); if (v > peaks[k]) peaks[k] = v; }
+  await new Promise(done => { audio.onloadedmetadata = done; });
+  audio.currentTime = Math.min(at, duration);
+  if (!keepTime) { view = [0, Math.min(8, duration)]; selection = null; }
+  $("which").textContent = "Now: " + name;
+  say(info.checked ? `${info.faults.length} faults found automatically (yellow). Drag to mark more.` : "This file has no automatic check. Drag to mark faults.");
+  list(); if (playing) audio.play();
+}
+
+function save() {
+  const name = current, marks = JSON.stringify(data.marks);
+  saving = saving.then(async () => {
+    const r = await fetch("/api/marks/" + encodeURIComponent(name), {method:"POST", headers:{"Content-Type":"application/json"}, body:marks});
+    if (!r.ok) throw new Error(); say(`Saved ${JSON.parse(marks).length} marks for ${name}.`);
+  }).catch(() => say("Not saved: the review server does not answer. Start it again, then change any mark."));
+}
+
+function lyricAt(a, b) {
+  return data.notes.filter(n => n.end_s > a && n.start_s < b).slice(0, 4).map(n => n.lyric).join("  ");
+}
+
+function mark(kind) {
+  if (!current) return;
+  const now = audio.currentTime, [a, b] = selection || [Math.max(0, now - 0.8), now];
+  if (b - a < 0.005) { say("Play or select a part first."); return; }
+  data.marks.push({start_s:+a.toFixed(3), end_s:+b.toFixed(3), kind, note:""});
+  data.marks.sort((p, q) => p.start_s - q.start_s); selection = null; looping = false; list(); save();
+}
+
+function list() {
+  const body = $("list"); body.textContent = "";
+  const rows = [...data.marks.map(m => [m, false]), ...data.faults.map(f => [f, true])].sort((p, q) => p[0].start_s - q[0].start_s);
+  for (const [m, auto] of rows) {
+    const tr = body.insertRow(); if (auto) tr.className = "auto";
+    const go = document.createElement("button"); go.textContent = clock(m.start_s); go.title = "Play this part";
+    go.onclick = () => { selection = [Math.max(0, m.start_s), m.end_s]; hear(); };
+    tr.insertCell().append(go); tr.insertCell().textContent = clock(m.end_s);
+    const kind = tr.insertCell(); kind.className = "tag"; kind.textContent = m.kind;
+    tr.insertCell().textContent = auto ? m.lyric : lyricAt(m.start_s, m.end_s);
+    const note = tr.insertCell(), end = tr.insertCell();
+    if (auto) { note.textContent = `found automatically: ${m.amount} ${m.unit}`; continue; }
+    const text = document.createElement("input"); text.value = m.note; text.placeholder = "optional"; text.setAttribute("aria-label", "Note");
+    text.onchange = () => { m.note = text.value; save(); }; note.append(text);
+    const drop = document.createElement("button"); drop.textContent = "Remove";
+    drop.onclick = () => { data.marks.splice(data.marks.indexOf(m), 1); list(); save(); }; end.append(drop);
+  }
+}
+
+function hear() {
+  if (!selection) return;
+  looping = true; audio.currentTime = Math.max(0, selection[0] - 0.4); show(selection[0]); audio.play();
+}
+function show(t) {
+  const w = view[1] - view[0]; if (t < view[0] || t > view[1] - 0.05 * w) moveTo(t - 0.1 * w, w);
+}
+function moveTo(a, w) { w = Math.min(w, duration); a = Math.max(0, Math.min(a, duration - w)); view = [a, a + w]; }
+function zoom(f) { const w = Math.max(0.2, (view[1] - view[0]) * f), c = selection ? (selection[0] + selection[1]) / 2 : audio.currentTime; moveTo(c - w / 2, w); }
+
+function paint(canvas, a, b, detail) {
+  const r = devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  if (canvas.width !== W * r || canvas.height !== H * r) { canvas.width = W * r; canvas.height = H * r; }
+  const g = canvas.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
+  const X = t => (t - a) / (b - a) * W, top = detail ? 26 : 0, mid = top + (H - top - (detail ? 20 : 0)) / 2, half = mid - top - 2;
+  const band = (m, color, alpha) => { g.globalAlpha = alpha; g.fillStyle = color; g.fillRect(X(m.start_s), 0, Math.max(2, X(m.end_s) - X(m.start_s)), H); g.globalAlpha = 1; };
+  for (const f of data.faults) band(f, css("--auto"), 0.35);
+  for (const m of data.marks) band(m, css("--mark"), 0.35);
+  if (selection) band({start_s:selection[0], end_s:selection[1]}, css("--wave"), 0.3);
+  g.fillStyle = css("--wave");
+  for (let x = 0; x < W; x++) {
+    let p = 0; const i = Math.floor((a + x / W * (b - a)) / PEAK_S), j = Math.max(i + 1, Math.floor((a + (x + 1) / W * (b - a)) / PEAK_S));
+    for (let k = Math.max(0, i); k < j && k < peaks.length; k++) p = Math.max(p, peaks[k]);
+    g.fillRect(x, mid - p * half, 1, Math.max(1, 2 * p * half));
+  }
+  g.font = "13px system-ui, sans-serif";
+  if (detail) {
+    let last = -99;
+    for (const n of data.notes) if (n.end_s > a && n.start_s < b) {
+      const x = X(n.start_s); g.fillStyle = css("--line"); g.fillRect(x, 0, 1, H);
+      if (x > last) { g.fillStyle = css("--ink"); g.fillText(n.lyric, x + 3, 17); last = x + g.measureText(n.lyric).width + 6; }
+    }
+    const step = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 30].find(s => (b - a) / s < 12) || 60;
+    g.fillStyle = css("--dim");
+    for (let t = Math.ceil(a / step) * step; t < b; t += step) g.fillText(t.toFixed(step < 0.25 ? 2 : step < 1 ? 1 : 0) + " s", X(t) + 2, H - 5);
+  } else { g.strokeStyle = css("--ink"); g.strokeRect(X(view[0]), 1, Math.max(2, X(view[1]) - X(view[0])), H - 2); }
+  g.fillStyle = css("--play"); g.fillRect(X(audio.currentTime) - 1, 0, 2, H);
+}
+
+function frame() {
+  const t = audio.currentTime;
+  if (!audio.paused) {
+    if (looping && selection && t > selection[1] + 0.4) audio.currentTime = Math.max(0, selection[0] - 0.4);
+    else show(t);
+  }
+  $("time").textContent = clock(t) + " (" + t.toFixed(2) + " s)"; $("play").textContent = audio.paused ? "Play" : "Pause";
+  if (current) { paint($("overview"), 0, duration, false); paint($("wave"), view[0], view[1], true); }
+  requestAnimationFrame(frame);
+}
+
+const at = (e, c, a, b) => { const r = c.getBoundingClientRect(); return Math.max(0, Math.min(duration, a + (e.clientX - r.left) / r.width * (b - a))); };
+let anchor = null;
+$("wave").onpointerdown = e => { anchor = at(e, $("wave"), ...view); $("wave").setPointerCapture(e.pointerId); };
+$("wave").onpointermove = e => { if (anchor === null) return; const t = at(e, $("wave"), ...view); if (Math.abs(t - anchor) > (view[1] - view[0]) * 0.004) { selection = [Math.min(t, anchor), Math.max(t, anchor)]; looping = false; } };
+$("wave").onpointerup = e => {
+  const t = at(e, $("wave"), ...view), click = Math.abs(t - anchor) <= (view[1] - view[0]) * 0.004; anchor = null;
+  if (click) { selection = null; looping = false; audio.currentTime = t; }
+  else say(`Selected ${selection[0].toFixed(2)}–${selection[1].toFixed(2)} s. Now click what is wrong.`);
+};
+$("wave").addEventListener("wheel", e => { e.preventDefault(); const w = view[1] - view[0];
+  if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) { const c = at(e, $("wave"), ...view), f = Math.exp(e.deltaY * 0.002), n = Math.max(0.2, w * f); moveTo(c - (c - view[0]) / w * n, n); }
+  else moveTo(view[0] + e.deltaX / 800 * w, w); }, {passive:false});
+$("overview").onpointerdown = e => { looping = false; audio.currentTime = at(e, $("overview"), 0, duration); show(audio.currentTime); };
+const toggle = () => { if (!current) return; if (audio.paused) { looping = false; audio.play(); } else audio.pause(); };
+const jump = s => { looping = false; audio.currentTime = Math.max(0, Math.min(duration, audio.currentTime + s)); show(audio.currentTime); };
+const swap = () => { const a = $("render").value, b = $("other").value; if (!b) { say("Choose a second file to compare with."); return; } $("render").value = b; $("other").value = a; load(b, true); };
+const load = (name, keep) => open(name, keep).catch(e => say(`Could not open ${name}: ${e.message}`));
+$("play").onclick = toggle; $("back").onclick = () => jump(-2); $("again").onclick = () => selection ? hear() : say("Drag over a part first.");
+$("in").onclick = () => zoom(0.5); $("out").onclick = () => zoom(2); $("swap").onclick = swap;
+$("slow").onchange = () => { audio.playbackRate = $("slow").checked ? 0.5 : 1; };
+$("render").onchange = () => load($("render").value, false);
+KINDS.forEach((k, i) => { const b = document.createElement("button"); b.textContent = `${i + 1} ${k}`; b.onclick = () => mark(k); $("kinds").append(b); });
+addEventListener("keydown", e => {
+  if (["INPUT", "SELECT"].includes(e.target.tagName) && e.target.type !== "checkbox" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "Space") { e.preventDefault(); toggle(); }
+  else if (e.key === "ArrowLeft") jump(-1); else if (e.key === "ArrowRight") jump(1);
+  else if (e.key.toLowerCase() === "b") swap(); else if (KINDS[e.key - 1]) mark(KINDS[e.key - 1]);
+});
+addEventListener("keyup", e => { if (e.code === "Space" && e.target.tagName === "BUTTON") e.preventDefault(); });
+getJson("/api/renders").then(found => {
+  names = found.map(f => f.name); $("other").append(new Option("nothing", ""));
+  for (const n of names) { $("render").append(new Option(n)); $("other").append(new Option(n)); }
+  if (names.length) load(names[0], false); else say("No WAV files in this folder yet.");
+}).catch(e => say("Could not reach the review server: " + e.message));
+frame();
+</script>
+</html>
