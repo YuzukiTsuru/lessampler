@@ -39,6 +39,6 @@ The per-note neural path extracts 128-bin log-mel from the preliminary WORLD wav
 
 ## Growl and the per-note chain
 
-`RenderEngine` runs `GrowlShaper` on the backend output before de-clicking and peak normalization. It applies a 27 Hz amplitude modulation (up to 35% depth) and a bounded `tanh` saturation whose drive follows the growl weight. The phase restarts at every note, and a note that morphs out of growl returns exactly to the dry backend output. Because it is a post-shaper, WORLD, LLSM, and the neural backend share the same growl behavior.
+`RenderEngine` runs `GrowlShaper` on the backend output before de-clicking and note leveling. It applies a 27 Hz amplitude modulation (up to 35% depth) and a bounded `tanh` saturation whose drive follows the growl weight. The phase restarts at every note, and a note that morphs out of growl returns exactly to the dry backend output. Because it is a post-shaper, WORLD, LLSM, and the neural backend share the same growl behavior.
 
 Next: [Output](output.md).

@@ -26,8 +26,9 @@ src/
     Commands/          one function per mode
   Assembly/            UST envelope, timeline note, join planner, mixer
   Audio/               buffers, WAV I/O, lazy SampleSource, resampling, levels,
-                       peak normalizer
-    Dsp/               filters, dynamics, de-click, growl, master chain
+                       peak normalizer, note leveler
+    Dsp/               FFT, noise reduction, filters, dynamics, de-click,
+                       growl, master chain
   Config/              Config value type, reader, writer, legacy INI, loader,
                        voicebank resolver, algorithm kinds
   Core/                Matrix, logging, timing, errors, text, units, binary I/O,
@@ -36,16 +37,15 @@ src/
   Host/Resampler/      UTAU arguments, note names, pitch bend, NoteParams builder
   Host/Wavtool/        classic wavtool protocol, plan parser
   Inference/           ONNX Runtime environment and model cache
-  Pitch/               F0 track, estimator interface and factory
+  Pitch/               F0 track, F0 repair, estimator interface and factory
     World/ Llsm/ Rmvpe/
   Synthesis/           vocoder interface, NoteParams, UTAU time map, song renderer
     World/             WORLD analyzer, transform, synthesizer, cache
     Neural/            ONNX vocoder, frontends, mel, polish, feature assembly
     Llsm/              LLSM backend, layer-1 cache, compatibility header
-test/utau-cli/lessampler_host/  UST host: ust, oto, pitch, expression, breath,
-                         placement, plan, render, cli
 scripts/                 command-line entry points
 test/                    unit/, integration/, python/, quality/
+  utau-cli/              UST host used to test the binary with whole songs
 ```
 
 Each folder with sources is one CMake target of the same name.
@@ -70,7 +70,7 @@ GrowlShaper            (note-dependent; backend independent)
    ▼
 Declick
    ▼
-NormalizePeak
+LevelNote              (loudness of the note's own vowel)
    ▼
 AudioBuffer
 ```

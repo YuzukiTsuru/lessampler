@@ -71,13 +71,13 @@ python3 test/utau-cli/render_ust.py --ust song.ust --voicebank bank --output out
 
 Portamento is also a gap-fill. The host adds a short glide only when the note has no explicit pitch curve, the previous rendered note is within `max_gap_ms` (default 200 ms), the interval is at most `max_semitones` (default 12), and the note is long enough for the glide.
 
-The shape holds the previous pitch, glides into the note over `glide_ms` (default 70 ms), then follows the note. Explicit `PBS`/`PBW`/`PBY` always wins. `--no-auto-portamento` restores the old fallback, which spreads the approach over the whole buffer head.
+The shape holds the previous pitch, glides into the note over `glide_ms` (default 70 ms), then follows the note. Explicit `PBS`/`PBW`/`PBY` always wins. `--no-auto-portamento` spreads the approach over the preutterance instead. After a rest a note starts on its own pitch.
 
 ## Automatic breath
 
-The host recognizes explicit breath notes by lyric: `x`, `息`, `吸`, `吐`, `・`, or `breath`, plus alias lyrics that contain `R息` or `R吐` such as `a R吐`. `R` stays a rest. Explicit breath notes are rendered even with `--no-auto-breath`, and they do not become the pitch context for the next sung note.
+The host recognizes explicit breath notes by lyric: `息`, `吸`, `吐`, `・`, or `breath`, plus alias lyrics that contain `R息` or `R吐` such as `a R吐`. `R` stays a rest, and `x` is silence unless the voicebank has that alias: UTAU songs use it to cut the voice before a consonant. Explicit breath notes are rendered even with `--no-auto-breath`.
 
-For an explicit alias lyric, the host uses that alias directly. Otherwise it looks at the nearest sung lyric and tries `<vowel> R息`, then `<vowel> R吐`, then a generic `R息`/`R吐`/`・`/`breath` entry. If no sample is usable at the render sample rate, it writes deterministic filtered noise as a fallback. The fallback is a placeholder, not a recorded breath.
+An alias lyric that exists in the voicebank is sung as an ordinary note, crossfading out of the vowel before it. It keeps the pitch and voicebank register of that vowel, whatever its own note number and pitch curve say. Otherwise the host plays the breath part of a sample alone, without its vowel lead-in, at `level`: it looks at the nearest sung lyric and tries `<vowel> R息`, then `<vowel> R吐`, then a generic `R息`/`R吐`/`・`/`breath` entry. If no sample is usable at the render sample rate, it writes deterministic filtered noise as a fallback. The fallback is a placeholder, not a recorded breath.
 
 Automatic insertion runs after preutterance handling, so it never changes the ACPT values of sung notes. A gap gets one breath when:
 

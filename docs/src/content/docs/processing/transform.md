@@ -66,7 +66,7 @@ flowchart TD
     F --> G["synthesis"]
 ```
 
-Modulation is applied once: the source contour is first mapped to the target scale, then raised to the modulation power. High notes shifted more than five semitones above the source average get a small variance layer: +1.5 dB harmonic energy, -1.5 dB aperiodic noise, and a low-harmonic tension tilt. Samples whose voiced frames have a mean aperiodicity above 0.6 get another -2 dB of noise. The natural case leaves the model unchanged.
+Modulation is applied once: the source contour is first mapped to the target scale, then raised to the modulation power. Notes raised above the source average get a small variance layer that fades in between two and eight semitones: up to +1.5 dB harmonic energy, -1.5 dB aperiodic noise, and a low-harmonic tension tilt. Samples whose voiced frames have a mean aperiodicity between 0.5 and 0.7 lose up to another 2 dB of noise. Both are ramps, so neighbouring notes never switch timbre at a limit. Below them the model is unchanged.
 
 Voice color is layered after that rule-based variance. Each output frame asks `StyleAt` for its current `clear`, `cry`, and `growl` weights, so a `C100>G60` note moves continuously from one color to another. Clear subtracts up to 6 dB from the aperiodic part and adds 0.5 dB to the harmonic part; cry adds 1 dB harmonic energy, a 0.25 low-harmonic tension tilt, and 0.5 dB noise. The split is recomposed from $P_s$ and $A$, and the aperiodicity is rebuilt from the new harmonic/noise ratio. A growl-only note leaves this stage bit-exact; growl runs later as a post-shaper.
 

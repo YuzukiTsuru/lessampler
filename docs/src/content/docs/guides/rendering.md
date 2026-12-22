@@ -3,7 +3,7 @@ title: "Rendering a UST"
 description: "The wavtool mode, the UST host, placement and envelopes."
 ---
 
-`test/utau-cli/render_ust.py` is a UTAU host; the code is the `test/utau-cli/lessampler_host` package. It reads a `.ust`, selects the closest `oto.ini` entry for each note, invokes `lessampler` once per note, and assembles the buffers with the same binary in wavtool mode.
+`test/utau-cli/render_ust.py` is a small UTAU host for testing the binary with whole songs, similar to utau-cli; the code is the `test/utau-cli/lessampler_host` package. It reads a `.ust`, selects the closest `oto.ini` entry for each note, invokes `lessampler` once per note (`--jobs` in parallel), and assembles the buffers with the same binary in wavtool mode.
 
 ## Wavtool mode
 
@@ -24,7 +24,7 @@ The envelope is piecewise linear:
 0 → v1 → v2     → v5        → v3       → v4    → 0
 ```
 
-`%` in a UST envelope is the overlap placeholder. PBM pitch-bend shapes are not applied. UST `VBR` vibrato is applied on the note tail; plain long notes receive automatic vibrato and adjacent plain notes receive automatic portamento unless disabled. See [Expression and voice color](expression.md).
+`%` in a UST envelope is the overlap placeholder. PBM pitch-bend shapes are applied, and a curve that follows a sung note starts at that note's pitch. UST `VBR` vibrato is applied on the note tail; plain long notes receive automatic vibrato and adjacent plain notes receive automatic portamento unless disabled. See [Expression and voice color](expression.md).
 
 ## Smooth joins
 
@@ -82,11 +82,11 @@ python3 test/utau-cli/render_ust.py \
 
 ## Limitations
 
-- Explicit breath notes (`x`, `息`, `吸`, `吐`, `・`, `breath`, or an alias lyric containing `R息`/`R吐`) are rendered from a matching breath alias when one exists; a voicebank without a breath sample gets synthesized filtered noise.
-- PBM pitch-bend shapes are not applied. UST `VBR` vibrato is applied on the note tail; automatic vibrato and portamento are enabled by default but skip notes with explicit UST curves.
+- Explicit breath notes (`息`, `吸`, `吐`, `・`, `breath`, or an alias lyric containing `R息`/`R吐`) are rendered from a matching breath alias when one exists; a voicebank without a breath sample gets synthesized filtered noise.
+- PBM pitch-bend shapes are applied, and a curve that follows a sung note starts at that note's pitch. UST `VBR` vibrato is applied on the note tail; automatic vibrato and portamento are enabled by default but skip notes with explicit UST curves.
 - `--feature` and `--polish` re-estimate features from the note WAVs. Per-note voice color is baked into those WAVs but may be weakened by the re-render.
 - A fixed/consonant region longer than the wavtool segment is capped to keep at least 30 ms of vowel; the host prints a warning for each capped note.
 - Smooth joins cover adjacent notes of the UST host. The classic 15-argument protocol sees one note at a time and keeps the plain envelope overlap.
 - With `--feature`, a large downward leap can still dip at the join.
-- Peak normalization scales each rendered note to `0.5 * volume`, so relative dynamics are flattened; the master chain restores macro dynamics.
+- Note leveling brings every vowel to a common loudness, so dynamics come from UST `Intensity` and envelopes, not from the voicebank.
 - Whole-song inference holds the full timeline in memory; very long songs need chunking and crossfading.
