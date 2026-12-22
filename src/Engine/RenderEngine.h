@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_RENDERENGINE_H
-#define LESSAMPLER_RENDERENGINE_H
+#ifndef LESSAMPLER_ENGINE_RENDERENGINE_H
+#define LESSAMPLER_ENGINE_RENDERENGINE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -23,9 +23,9 @@
 #include "Audio/SampleSource.h"
 #include "Config/Config.h"
 #include "Config/ConfigResolver.h"
-#include "Core/RenderParams.h"
+#include "Synthesis/NoteParams.h"
 #include "Engine/LruCache.h"
-#include "Vocoder/VocoderBackend.h"
+#include "Synthesis/VocoderBackend.h"
 
 namespace lessampler {
 
@@ -98,4 +98,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_RENDERENGINE_H
+#endif//LESSAMPLER_ENGINE_RENDERENGINE_H

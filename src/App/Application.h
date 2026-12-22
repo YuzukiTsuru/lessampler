@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_APPLICATION_H
-#define LESSAMPLER_APPLICATION_H
+#ifndef LESSAMPLER_APP_APPLICATION_H
+#define LESSAMPLER_APP_APPLICATION_H
 
 #include <filesystem>
 
@@ -77,4 +77,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_APPLICATION_H
+#endif//LESSAMPLER_APP_APPLICATION_H

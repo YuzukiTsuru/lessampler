@@ -22,10 +22,10 @@
 #include <vector>
 
 #include "Audio/SampleSource.h"
-#include "Core/Exception.h"
+#include "Core/Error.h"
 #include "Core/Log.h"
-#include "Vocoder/Common/F0Estimator.h"
-#include "Vocoder/World/WorldModelStore.h"
+#include "Pitch/F0EstimatorFactory.h"
+#include "Synthesis/World/WorldModelStore.h"
 
 namespace lessampler {
 

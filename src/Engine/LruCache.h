@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_LRUCACHE_H
-#define LESSAMPLER_LRUCACHE_H
+#ifndef LESSAMPLER_ENGINE_LRUCACHE_H
+#define LESSAMPLER_ENGINE_LRUCACHE_H
 
 #include <cstddef>
 #include <list>
@@ -75,4 +75,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_LRUCACHE_H
+#endif//LESSAMPLER_ENGINE_LRUCACHE_H

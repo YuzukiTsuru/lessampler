@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_MASTERPRESETKIND_H
-#define LESSAMPLER_MASTERPRESETKIND_H
+#ifndef LESSAMPLER_CORE_MASTERPRESETKIND_H
+#define LESSAMPLER_CORE_MASTERPRESETKIND_H
 
 #include <algorithm>
 #include <cctype>
@@ -63,4 +63,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_MASTERPRESETKIND_H
+#endif//LESSAMPLER_CORE_MASTERPRESETKIND_H

@@ -19,7 +19,7 @@
 #include <string_view>
 #include <system_error>
 
-#include "Core/Exception.h"
+#include "Core/Error.h"
 
 namespace lessampler::wavtool {
 

@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_DSP_MASTERCHAIN_H
-#define LESSAMPLER_DSP_MASTERCHAIN_H
+#ifndef LESSAMPLER_AUDIO_DSP_MASTERCHAIN_H
+#define LESSAMPLER_AUDIO_DSP_MASTERCHAIN_H
 
 #include <span>
 #include <string>
@@ -58,4 +58,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_DSP_MASTERCHAIN_H
+#endif//LESSAMPLER_AUDIO_DSP_MASTERCHAIN_H

@@ -8,7 +8,7 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "Config.h"
+#include "Config/Config.h"
 
 #include <cstdint>
 #include <filesystem>

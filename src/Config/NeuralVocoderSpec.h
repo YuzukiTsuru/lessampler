@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_NEURALVOCODERSPEC_H
-#define LESSAMPLER_NEURALVOCODERSPEC_H
+#ifndef LESSAMPLER_CONFIG_NEURALVOCODERSPEC_H
+#define LESSAMPLER_CONFIG_NEURALVOCODERSPEC_H
 
 #include <string>
 #include <string_view>
@@ -88,4 +88,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_NEURALVOCODERSPEC_H
+#endif//LESSAMPLER_CONFIG_NEURALVOCODERSPEC_H

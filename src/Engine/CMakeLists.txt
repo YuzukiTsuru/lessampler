@@ -9,6 +9,6 @@ target_link_libraries(Engine PUBLIC
         Core
         Config
         Audio
-        Vocoder
+        Synthesis
         Threads::Threads
 )

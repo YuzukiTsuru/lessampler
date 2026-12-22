@@ -1,6 +1,5 @@
 add_library(Audio
-        AutoAMP.cpp
-        AutoAMP.h
+        AudioInfo.h
         Dsp/Biquad.cpp
         Dsp/Biquad.h
         Dsp/Compressor.cpp
@@ -15,12 +14,14 @@ add_library(Audio
         Dsp/MasterChain.h
         Dsp/Saturator.cpp
         Dsp/Saturator.h
-        Envelope.cpp
-        Envelope.h
+        PeakNormalizer.cpp
+        PeakNormalizer.h
+        Resample.cpp
+        Resample.h
         SampleSource.cpp
         SampleSource.h
-        WavIO.cpp
-        WavIO.h
+        WavFile.cpp
+        WavFile.h
 )
 target_link_libraries(Audio PUBLIC
         Core

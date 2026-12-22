@@ -1,0 +1,19 @@
+add_library(SynthesisNeural
+        FeatureAssembler.cpp
+        FeatureAssembler.h
+        MelSpectrogram.cpp
+        MelSpectrogram.h
+        NeuralBackend.cpp
+        NeuralBackend.h
+        NeuralFeatures.cpp
+        NeuralFeatures.h
+        NeuralModel.cpp
+        NeuralModel.h
+        NeuralPolisher.cpp
+        NeuralPolisher.h
+)
+target_link_libraries(SynthesisNeural PUBLIC
+        SynthesisWorld
+        Inference
+)
+lessampler_link_onnxruntime(SynthesisNeural)

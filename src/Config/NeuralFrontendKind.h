@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_NEURALFRONTENDKIND_H
-#define LESSAMPLER_NEURALFRONTENDKIND_H
+#ifndef LESSAMPLER_CONFIG_NEURALFRONTENDKIND_H
+#define LESSAMPLER_CONFIG_NEURALFRONTENDKIND_H
 
 #include <algorithm>
 #include <cctype>
@@ -62,4 +62,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_NEURALFRONTENDKIND_H
+#endif//LESSAMPLER_CONFIG_NEURALFRONTENDKIND_H

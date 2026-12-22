@@ -8,7 +8,7 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "SourceFingerprint.h"
+#include "Core/SourceFingerprint.h"
 
 #include <system_error>
 

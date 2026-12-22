@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_TIMER_H
-#define LESSAMPLER_TIMER_H
+#ifndef LESSAMPLER_CORE_TIMER_H
+#define LESSAMPLER_CORE_TIMER_H
 
 #include <chrono>
 #include <format>
@@ -55,4 +55,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_TIMER_H
+#endif//LESSAMPLER_CORE_TIMER_H

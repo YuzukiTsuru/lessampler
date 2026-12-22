@@ -8,16 +8,16 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_SAMPLESOURCE_H
-#define LESSAMPLER_SAMPLESOURCE_H
+#ifndef LESSAMPLER_AUDIO_SAMPLESOURCE_H
+#define LESSAMPLER_AUDIO_SAMPLESOURCE_H
 
 #include <filesystem>
 #include <mutex>
 #include <optional>
 #include <span>
 
-#include "Audio/WavIO.h"
-#include "Core/AudioInfo.h"
+#include "Audio/WavFile.h"
+#include "Audio/AudioInfo.h"
 #include "Core/SourceFingerprint.h"
 
 namespace lessampler {
@@ -53,4 +53,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_SAMPLESOURCE_H
+#endif//LESSAMPLER_AUDIO_SAMPLESOURCE_H

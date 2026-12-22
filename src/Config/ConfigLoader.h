@@ -8,12 +8,12 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_CONFIGUNIT_H
-#define LESSAMPLER_CONFIGUNIT_H
+#ifndef LESSAMPLER_CONFIG_CONFIGLOADER_H
+#define LESSAMPLER_CONFIG_CONFIGLOADER_H
 
 #include <filesystem>
 
-#include "Config.h"
+#include "Config/Config.h"
 
 namespace lessampler {
 
@@ -41,4 +41,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_CONFIGUNIT_H
+#endif//LESSAMPLER_CONFIG_CONFIGLOADER_H

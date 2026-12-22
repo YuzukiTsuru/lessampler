@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_VOICEBANKMODELER_H
-#define LESSAMPLER_VOICEBANKMODELER_H
+#ifndef LESSAMPLER_ENGINE_VOICEBANKMODELER_H
+#define LESSAMPLER_ENGINE_VOICEBANKMODELER_H
 
 #include <filesystem>
 #include <vector>
@@ -42,4 +42,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_VOICEBANKMODELER_H
+#endif//LESSAMPLER_ENGINE_VOICEBANKMODELER_H

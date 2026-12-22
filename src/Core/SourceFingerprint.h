@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_SOURCEFINGERPRINT_H
-#define LESSAMPLER_SOURCEFINGERPRINT_H
+#ifndef LESSAMPLER_CORE_SOURCEFINGERPRINT_H
+#define LESSAMPLER_CORE_SOURCEFINGERPRINT_H
 
 #include <cstdint>
 #include <filesystem>
@@ -34,4 +34,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_SOURCEFINGERPRINT_H
+#endif//LESSAMPLER_CORE_SOURCEFINGERPRINT_H

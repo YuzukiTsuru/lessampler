@@ -8,12 +8,12 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_CONFIGVOICEBANK_H
-#define LESSAMPLER_CONFIGVOICEBANK_H
+#ifndef LESSAMPLER_CONFIG_VOICEBANKCONFIG_H
+#define LESSAMPLER_CONFIG_VOICEBANKCONFIG_H
 
 #include <filesystem>
 
-#include "Config.h"
+#include "Config/Config.h"
 
 namespace lessampler {
 
@@ -38,4 +38,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_CONFIGVOICEBANK_H
+#endif//LESSAMPLER_CONFIG_VOICEBANKCONFIG_H

@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_DSP_COMPRESSOR_H
-#define LESSAMPLER_DSP_COMPRESSOR_H
+#ifndef LESSAMPLER_AUDIO_DSP_COMPRESSOR_H
+#define LESSAMPLER_AUDIO_DSP_COMPRESSOR_H
 
 #include <span>
 
@@ -36,4 +36,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_DSP_COMPRESSOR_H
+#endif//LESSAMPLER_AUDIO_DSP_COMPRESSOR_H

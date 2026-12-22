@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_CONFIGRESOLVER_H
-#define LESSAMPLER_CONFIGRESOLVER_H
+#ifndef LESSAMPLER_CONFIG_CONFIGRESOLVER_H
+#define LESSAMPLER_CONFIG_CONFIGRESOLVER_H
 
 #include <filesystem>
 #include <mutex>
@@ -41,4 +41,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_CONFIGRESOLVER_H
+#endif//LESSAMPLER_CONFIG_CONFIGRESOLVER_H

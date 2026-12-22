@@ -1,0 +1,24 @@
+add_library(SynthesisWorld
+        WorldAnalyzer.cpp
+        WorldAnalyzer.h
+        WorldBackend.cpp
+        WorldBackend.h
+        WorldModel.h
+        WorldModelBuilder.cpp
+        WorldModelBuilder.h
+        WorldModelCache.cpp
+        WorldModelCache.h
+        WorldModelStore.cpp
+        WorldModelStore.h
+        WorldPara.h
+        WorldSynthesizer.cpp
+        WorldSynthesizer.h
+        WorldTransform.cpp
+        WorldTransform.h
+)
+target_link_libraries(SynthesisWorld PUBLIC
+        SynthesisApi
+        Pitch
+        world::core
+        Threads::Threads
+)

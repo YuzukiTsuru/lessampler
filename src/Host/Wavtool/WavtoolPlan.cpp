@@ -19,10 +19,10 @@
 #include <toml++/toml.hpp>
 
 #include "Audio/Dsp/MasterChain.h"
-#include "Audio/WavIO.h"
-#include "Core/Exception.h"
+#include "Audio/WavFile.h"
+#include "Core/Error.h"
 #include "Core/MasterPresetKind.h"
-#include "Host/Wavtool/WavAssembly.h"
+#include "Assembly/Mixer.h"
 
 namespace lessampler::wavtool {
 

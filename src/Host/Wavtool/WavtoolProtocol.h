@@ -8,15 +8,15 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_WAVTOOL_WAVTOOLPROTOCOL_H
-#define LESSAMPLER_WAVTOOL_WAVTOOLPROTOCOL_H
+#ifndef LESSAMPLER_HOST_WAVTOOL_WAVTOOLPROTOCOL_H
+#define LESSAMPLER_HOST_WAVTOOL_WAVTOOLPROTOCOL_H
 
 #include <filesystem>
 #include <iosfwd>
 #include <span>
 #include <string_view>
 
-#include "Audio/Envelope.h"
+#include "Assembly/Envelope.h"
 
 namespace lessampler::wavtool {
 
@@ -51,4 +51,4 @@ namespace lessampler::wavtool {
 
 }// namespace lessampler::wavtool
 
-#endif//LESSAMPLER_WAVTOOL_WAVTOOLPROTOCOL_H
+#endif//LESSAMPLER_HOST_WAVTOOL_WAVTOOLPROTOCOL_H

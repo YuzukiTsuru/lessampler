@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_VOCODERKIND_H
-#define LESSAMPLER_VOCODERKIND_H
+#ifndef LESSAMPLER_CONFIG_VOCODERKIND_H
+#define LESSAMPLER_CONFIG_VOCODERKIND_H
 
 #include <algorithm>
 #include <cctype>
@@ -57,4 +57,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_VOCODERKIND_H
+#endif//LESSAMPLER_CONFIG_VOCODERKIND_H

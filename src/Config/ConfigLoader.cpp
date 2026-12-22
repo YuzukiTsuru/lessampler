@@ -8,7 +8,7 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "ConfigLoader.h"
+#include "Config/ConfigLoader.h"
 
 #include <filesystem>
 #include <format>
@@ -17,9 +17,9 @@
 
 #include <toml++/toml.hpp>
 
-#include "ConfigParser.h"
+#include "Config/ConfigReader.h"
 #include "Core/Constants.h"
-#include "Core/Exception.h"
+#include "Core/Error.h"
 #include "Core/Log.h"
 #include "lessconfig.h"
 

@@ -1,6 +1,7 @@
 set(LESSAMPLER_TEST_DATA_DIR "${PROJECT_SOURCE_DIR}/test")
 
 function(lessampler_add_test target label)
+    target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/test")
     target_link_libraries(${target} PRIVATE lessampler_common Threads::Threads)
     target_compile_definitions(${target} PRIVATE LESSAMPLER_TEST_DATA_DIR="${LESSAMPLER_TEST_DATA_DIR}")
     add_test(NAME ${target} COMMAND ${target})
@@ -15,99 +16,93 @@ function(lessampler_add_test target label)
     endif ()
 endfunction()
 
-add_executable(PitchBendTest PitchBendTest.cpp)
-target_link_libraries(PitchBendTest PRIVATE UTAU)
+add_executable(PitchBendTest unit/PitchBendTest.cpp)
+target_link_libraries(PitchBendTest PRIVATE HostResampler)
 lessampler_add_test(PitchBendTest unit)
 
-add_executable(ScaleConvertTest ScaleConvertTest.cpp)
-target_link_libraries(ScaleConvertTest PRIVATE UTAU)
-lessampler_add_test(ScaleConvertTest unit)
+add_executable(NoteNameTest unit/NoteNameTest.cpp)
+target_link_libraries(NoteNameTest PRIVATE HostResampler)
+lessampler_add_test(NoteNameTest unit)
 
-add_executable(libUTAUTest libUTAUTest.cpp)
-target_link_libraries(libUTAUTest PRIVATE UTAU)
-lessampler_add_test(libUTAUTest unit)
+add_executable(ResamplerArgumentsTest unit/ResamplerArgumentsTest.cpp)
+target_link_libraries(ResamplerArgumentsTest PRIVATE HostResampler)
+lessampler_add_test(ResamplerArgumentsTest unit)
 
-add_executable(ConfigLoaderTest ConfigLoaderTest.cpp)
+add_executable(ConfigLoaderTest unit/ConfigLoaderTest.cpp)
 target_link_libraries(ConfigLoaderTest PRIVATE Config)
 lessampler_add_test(ConfigLoaderTest unit)
 
-add_executable(LOGTest LOGTest.cpp)
-lessampler_add_test(LOGTest unit)
+add_executable(LogTest unit/LogTest.cpp)
+lessampler_add_test(LogTest unit)
 
-add_executable(TimerTest TimerTest.cpp)
+add_executable(TimerTest unit/TimerTest.cpp)
 lessampler_add_test(TimerTest unit)
 
-add_executable(WorldModelCacheTest WorldModelCacheTest.cpp)
-target_link_libraries(WorldModelCacheTest PRIVATE Vocoder Audio)
+add_executable(WorldModelCacheTest integration/WorldModelCacheTest.cpp)
+target_link_libraries(WorldModelCacheTest PRIVATE Synthesis Audio)
 lessampler_add_test(WorldModelCacheTest integration)
 
-add_executable(WorldModelCacheVersionTest WorldModelCacheVersionTest.cpp)
-target_link_libraries(WorldModelCacheVersionTest PRIVATE Vocoder Audio)
+add_executable(WorldModelCacheVersionTest integration/WorldModelCacheVersionTest.cpp)
+target_link_libraries(WorldModelCacheVersionTest PRIVATE Synthesis Audio)
 lessampler_add_test(WorldModelCacheVersionTest integration)
 
-add_executable(WorldAnalyzerTest WorldAnalyzerTest.cpp)
-target_link_libraries(WorldAnalyzerTest PRIVATE Vocoder Audio)
+add_executable(WorldAnalyzerTest integration/WorldAnalyzerTest.cpp)
+target_link_libraries(WorldAnalyzerTest PRIVATE Synthesis Audio)
 lessampler_add_test(WorldAnalyzerTest integration)
 
-add_executable(VoicebankModelerTest VoicebankModelerTest.cpp)
-target_link_libraries(VoicebankModelerTest PRIVATE Engine Vocoder Audio Config)
+add_executable(VoicebankModelerTest integration/VoicebankModelerTest.cpp)
+target_link_libraries(VoicebankModelerTest PRIVATE Engine Synthesis Audio Config)
 lessampler_add_test(VoicebankModelerTest integration)
 
-add_executable(WorldPipelineTest WorldPipelineTest.cpp)
-target_link_libraries(WorldPipelineTest PRIVATE
-        Vocoder
-        Audio
-        Config
-        Shine
-        UTAU
-)
+add_executable(WorldPipelineTest integration/WorldPipelineTest.cpp)
+target_link_libraries(WorldPipelineTest PRIVATE Synthesis Audio Config HostResampler)
 lessampler_add_test(WorldPipelineTest integration)
 
-add_executable(WorldModelTest WorldModelTest.cpp)
-target_link_libraries(WorldModelTest PRIVATE Vocoder)
+add_executable(WorldModelTest integration/WorldModelTest.cpp)
+target_link_libraries(WorldModelTest PRIVATE Synthesis)
 lessampler_add_test(WorldModelTest integration)
 
-add_executable(WorldTransformTest WorldTransformTest.cpp)
-target_link_libraries(WorldTransformTest PRIVATE Vocoder)
+add_executable(WorldTransformTest unit/WorldTransformTest.cpp)
+target_link_libraries(WorldTransformTest PRIVATE Synthesis)
 lessampler_add_test(WorldTransformTest unit)
 
-add_executable(AutoAMPTest AutoAMPTest.cpp)
-target_link_libraries(AutoAMPTest PRIVATE Vocoder)
-lessampler_add_test(AutoAMPTest unit)
+add_executable(PeakNormalizerTest unit/PeakNormalizerTest.cpp)
+target_link_libraries(PeakNormalizerTest PRIVATE Synthesis)
+lessampler_add_test(PeakNormalizerTest unit)
 
-add_executable(WorldSynthesizerTest WorldSynthesizerTest.cpp)
-target_link_libraries(WorldSynthesizerTest PRIVATE Vocoder)
+add_executable(WorldSynthesizerTest integration/WorldSynthesizerTest.cpp)
+target_link_libraries(WorldSynthesizerTest PRIVATE Synthesis)
 lessampler_add_test(WorldSynthesizerTest integration)
 
-add_executable(WavIOTest WavIOTest.cpp)
-target_link_libraries(WavIOTest PRIVATE Audio)
-lessampler_add_test(WavIOTest unit)
+add_executable(WavFileTest unit/WavFileTest.cpp)
+target_link_libraries(WavFileTest PRIVATE Audio)
+lessampler_add_test(WavFileTest unit)
 
-add_executable(EnvelopeTest EnvelopeTest.cpp)
-target_link_libraries(EnvelopeTest PRIVATE Wavtool)
+add_executable(EnvelopeTest unit/EnvelopeTest.cpp)
+target_link_libraries(EnvelopeTest PRIVATE HostWavtool)
 lessampler_add_test(EnvelopeTest unit)
 
-add_executable(WavAssemblyTest WavAssemblyTest.cpp)
-target_link_libraries(WavAssemblyTest PRIVATE Wavtool)
-lessampler_add_test(WavAssemblyTest unit)
+add_executable(MixerTest unit/MixerTest.cpp)
+target_link_libraries(MixerTest PRIVATE HostWavtool)
+lessampler_add_test(MixerTest unit)
 
-add_executable(MasterChainTest MasterChainTest.cpp)
+add_executable(MasterChainTest unit/MasterChainTest.cpp)
 target_link_libraries(MasterChainTest PRIVATE Audio)
 lessampler_add_test(MasterChainTest unit)
 
-add_executable(GrowlShaperTest GrowlShaperTest.cpp)
+add_executable(GrowlShaperTest unit/GrowlShaperTest.cpp)
 target_link_libraries(GrowlShaperTest PRIVATE Audio Core)
 lessampler_add_test(GrowlShaperTest unit)
 
-add_executable(WavtoolProtocolTest WavtoolProtocolTest.cpp)
-target_link_libraries(WavtoolProtocolTest PRIVATE Wavtool)
+add_executable(WavtoolProtocolTest unit/WavtoolProtocolTest.cpp)
+target_link_libraries(WavtoolProtocolTest PRIVATE HostWavtool)
 lessampler_add_test(WavtoolProtocolTest unit)
 
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/WavtoolCliPaths.h"
         CONTENT "#pragma once\n#define LESSAMPLER_BINARY_PATH R\"ls($<TARGET_FILE:lessampler>)ls\"\n")
 
-add_executable(WavtoolCliTest WavtoolCliTest.cpp)
-target_link_libraries(WavtoolCliTest PRIVATE Wavtool)
+add_executable(WavtoolCliTest integration/WavtoolCliTest.cpp)
+target_link_libraries(WavtoolCliTest PRIVATE HostWavtool)
 target_include_directories(WavtoolCliTest PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 add_dependencies(WavtoolCliTest lessampler)
 lessampler_add_test(WavtoolCliTest integration)
@@ -115,47 +110,47 @@ lessampler_add_test(WavtoolCliTest integration)
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/WavtoolEndToEndPaths.h"
         CONTENT "#pragma once\n#define LESSAMPLER_BINARY_PATH R\"ls($<TARGET_FILE:lessampler>)ls\"\n")
 
-add_executable(WavtoolEndToEndTest WavtoolEndToEndTest.cpp)
-target_link_libraries(WavtoolEndToEndTest PRIVATE Wavtool)
+add_executable(WavtoolEndToEndTest integration/WavtoolEndToEndTest.cpp)
+target_link_libraries(WavtoolEndToEndTest PRIVATE HostWavtool)
 target_include_directories(WavtoolEndToEndTest PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 add_dependencies(WavtoolEndToEndTest lessampler)
 lessampler_add_test(WavtoolEndToEndTest integration)
 
-add_executable(ShineTest ShineTest.cpp)
-target_link_libraries(ShineTest PRIVATE Shine UTAU)
-lessampler_add_test(ShineTest unit)
+add_executable(NoteParamsBuilderTest unit/NoteParamsBuilderTest.cpp)
+target_link_libraries(NoteParamsBuilderTest PRIVATE HostResampler)
+lessampler_add_test(NoteParamsBuilderTest unit)
 
-add_executable(PresetFactoryTest PresetFactoryTest.cpp)
+add_executable(PresetFactoryTest unit/PresetFactoryTest.cpp)
 target_link_libraries(PresetFactoryTest PRIVATE Config Audio)
 lessampler_add_test(PresetFactoryTest unit)
 
-add_executable(VoiceStyleTest VoiceStyleTest.cpp)
+add_executable(VoiceStyleTest unit/VoiceStyleTest.cpp)
 target_link_libraries(VoiceStyleTest PRIVATE Core)
 lessampler_add_test(VoiceStyleTest unit)
 
-add_executable(F0EstimatorTest F0EstimatorTest.cpp)
-target_link_libraries(F0EstimatorTest PRIVATE VocoderCommon Audio Config)
+add_executable(F0EstimatorTest integration/F0EstimatorTest.cpp)
+target_link_libraries(F0EstimatorTest PRIVATE Pitch Audio Config)
 lessampler_add_test(F0EstimatorTest integration)
 
 if (LESSAMPLER_ENABLE_NEURAL)
-    add_executable(NeuralFeatureTest NeuralFeatureTest.cpp)
-    target_link_libraries(NeuralFeatureTest PRIVATE VocoderNeural)
+    add_executable(NeuralFeatureTest unit/NeuralFeatureTest.cpp)
+    target_link_libraries(NeuralFeatureTest PRIVATE SynthesisNeural)
     lessampler_add_test(NeuralFeatureTest unit)
 
-    add_executable(PolishTest PolishTest.cpp)
-    target_link_libraries(PolishTest PRIVATE Vocoder)
+    add_executable(PolishTest unit/PolishTest.cpp)
+    target_link_libraries(PolishTest PRIVATE Synthesis)
     lessampler_add_test(PolishTest unit)
 
-    add_executable(FeatureAssemblerTest FeatureAssemblerTest.cpp)
-    target_link_libraries(FeatureAssemblerTest PRIVATE Vocoder)
+    add_executable(FeatureAssemblerTest unit/FeatureAssemblerTest.cpp)
+    target_link_libraries(FeatureAssemblerTest PRIVATE Synthesis)
     lessampler_add_test(FeatureAssemblerTest unit)
 endif ()
 
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/EndToEndBinary.h"
         CONTENT "#pragma once\n#define LESSAMPLER_BINARY_PATH R\"lessampler($<TARGET_FILE:lessampler>)lessampler\"\n")
 
-add_executable(RenderEngineTest RenderEngineTest.cpp)
-target_link_libraries(RenderEngineTest PRIVATE Vocoder Engine Audio Config Shine UTAU)
+add_executable(RenderEngineTest integration/RenderEngineTest.cpp)
+target_link_libraries(RenderEngineTest PRIVATE Synthesis Engine Audio Config HostResampler)
 if (LESSAMPLER_ENABLE_LLSM)
     target_compile_definitions(RenderEngineTest PRIVATE LESSAMPLER_ENABLE_LLSM=1)
     target_link_libraries(RenderEngineTest PRIVATE llsm2)
@@ -165,7 +160,7 @@ if (LESSAMPLER_ENABLE_NEURAL)
 endif ()
 lessampler_add_test(RenderEngineTest integration)
 
-add_executable(EndToEndTest EndToEndTest.cpp)
+add_executable(EndToEndTest integration/EndToEndTest.cpp)
 target_link_libraries(EndToEndTest PRIVATE Audio)
 target_include_directories(EndToEndTest PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 add_dependencies(EndToEndTest lessampler)
@@ -174,7 +169,7 @@ lessampler_add_test(EndToEndTest integration)
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if (Python3_Interpreter_FOUND)
     add_test(NAME ExpressionTest
-            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/test_expression.py")
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/python/test_expression.py")
     set_tests_properties(ExpressionTest PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
             LABELS "unit"
@@ -182,7 +177,7 @@ if (Python3_Interpreter_FOUND)
     )
 
     add_test(NAME ConfiguratorTest
-            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/test_lessampler_config.py")
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/python/test_lessampler_config.py")
     set_tests_properties(ConfiguratorTest PROPERTIES
             WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
             LABELS "unit"

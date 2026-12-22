@@ -16,11 +16,11 @@ target_link_libraries(lessampler PRIVATE
         Core
         Config
         Audio
-        Vocoder
+        Assembly
+        Synthesis
         Engine
-        Shine
-        UTAU
-        Wavtool
+        HostResampler
+        HostWavtool
         Threads::Threads
 )
 

@@ -15,12 +15,12 @@
 #include <system_error>
 #include <utility>
 
-#include "Audio/AutoAMP.h"
+#include "Audio/PeakNormalizer.h"
 #include "Audio/Dsp/Declick.h"
 #include "Audio/Dsp/GrowlShaper.h"
-#include "Core/Exception.h"
+#include "Core/Error.h"
 #include "Core/Log.h"
-#include "Vocoder/Common/F0Estimator.h"
+#include "Pitch/F0EstimatorFactory.h"
 
 namespace lessampler {
 
