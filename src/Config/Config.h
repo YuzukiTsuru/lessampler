@@ -15,8 +15,10 @@
 #include <string_view>
 
 #include "Config/F0EstimatorKind.h"
+#include "Config/NeuralFrontendKind.h"
 #include "Config/NeuralVocoderSpec.h"
 #include "Config/VocoderKind.h"
+#include "Core/VoiceStyle.h"
 
 namespace lessampler {
 
@@ -58,6 +60,8 @@ namespace lessampler {
         int neural_threads = 0;
         double neural_target_rms = 0.111;
         NeuralVocoderSpec neural_spec;
+        NeuralFrontendKind neural_frontend = NeuralFrontendKind::world;
+        int neural_source_hop = 128;
 
         /*
          * Final tone/loudness preset for --polish and --feature-plan. It is
@@ -65,6 +69,15 @@ namespace lessampler {
          * fingerprint; "none" disables the master chain.
          */
         std::string master_preset = "warm";
+
+        /*
+         * Voice color default for the voicebank. Style is synthesis-only and
+         * intentionally excluded from the analysis fingerprint; UST Flags can
+         * override it per note.
+         */
+        VoiceStyleKind style_default = VoiceStyleKind::natural;
+        double style_amount = 1.0;
+        double style_morph_ms = 0.0;
 
         /*
      * Hash of every setting that changes WORLD analysis. It is stored in

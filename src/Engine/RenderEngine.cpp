@@ -17,6 +17,7 @@
 
 #include "Audio/AutoAMP.h"
 #include "Audio/Dsp/Declick.h"
+#include "Audio/Dsp/GrowlShaper.h"
 #include "Core/Exception.h"
 #include "Core/Log.h"
 #include "Vocoder/Common/F0Estimator.h"
@@ -50,6 +51,8 @@ namespace lessampler {
             }
             const std::filesystem::path model_path(configure.neural_model_path);
             identity += "|" + std::to_string(configure.neural_target_rms);
+            identity += "|" + std::string(NeuralFrontendKindName(configure.neural_frontend));
+            identity += "|" + std::to_string(configure.neural_source_hop);
             identity += "|" + configure.neural_spec.fingerprint();
 
             std::error_code error;
@@ -134,9 +137,20 @@ namespace lessampler {
         auto &backend = backend_for(configure.vocoder);
         LOG_INFO << "Backend: " + std::string(backend.name());
 
-        auto result = backend.Synthesize(backend::SynthesisRequest{*analysis, params});
+        auto render_params = params;
+        if (!render_params.style.from_flags) {
+            const auto weights = WeightsFor(configure.style_default, configure.style_amount);
+            render_params.style.start = weights;
+            render_params.style.end = weights;
+            render_params.style.morph_ms = configure.style_morph_ms;
+        } else if (render_params.style.morphs() && render_params.style.morph_ms == 0.0) {
+            render_params.style.morph_ms = configure.style_morph_ms;
+        }
+
+        auto result = backend.Synthesize(backend::SynthesisRequest{*analysis, render_params});
+        GrowlShaper::Apply(result.samples, result.fs, render_params.style);
         Declick::Apply(result.samples, result.fs);
-        AutoAMP::ApplyInPlace(result.samples, params.volumes);
+        AutoAMP::ApplyInPlace(result.samples, render_params.volumes);
         return result;
     }
 

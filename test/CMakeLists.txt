@@ -95,6 +95,10 @@ add_executable(MasterChainTest MasterChainTest.cpp)
 target_link_libraries(MasterChainTest PRIVATE Audio)
 lessampler_add_test(MasterChainTest unit)
 
+add_executable(GrowlShaperTest GrowlShaperTest.cpp)
+target_link_libraries(GrowlShaperTest PRIVATE Audio Core)
+lessampler_add_test(GrowlShaperTest unit)
+
 add_executable(WavtoolProtocolTest WavtoolProtocolTest.cpp)
 target_link_libraries(WavtoolProtocolTest PRIVATE Wavtool)
 lessampler_add_test(WavtoolProtocolTest unit)
@@ -124,6 +128,10 @@ lessampler_add_test(ShineTest unit)
 add_executable(PresetFactoryTest PresetFactoryTest.cpp)
 target_link_libraries(PresetFactoryTest PRIVATE Config Audio)
 lessampler_add_test(PresetFactoryTest unit)
+
+add_executable(VoiceStyleTest VoiceStyleTest.cpp)
+target_link_libraries(VoiceStyleTest PRIVATE Core)
+lessampler_add_test(VoiceStyleTest unit)
 
 add_executable(F0EstimatorTest F0EstimatorTest.cpp)
 target_link_libraries(F0EstimatorTest PRIVATE VocoderCommon Audio Config)
@@ -165,6 +173,22 @@ lessampler_add_test(EndToEndTest integration)
 
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if (Python3_Interpreter_FOUND)
+    add_test(NAME ExpressionTest
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/test_expression.py")
+    set_tests_properties(ExpressionTest PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+            LABELS "unit"
+            TIMEOUT 60
+    )
+
+    add_test(NAME ConfiguratorTest
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/test_lessampler_config.py")
+    set_tests_properties(ConfiguratorTest PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+            LABELS "unit"
+            TIMEOUT 60
+    )
+
     set(LESSAMPLER_QUALITY_EVAL_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/quality/evaluate.py")
     set(LESSAMPLER_QUALITY_FIXTURE "${CMAKE_CURRENT_SOURCE_DIR}/quality/fixture.ust")
 
