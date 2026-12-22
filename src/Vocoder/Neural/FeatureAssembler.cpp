@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <numbers>
 #include <utility>
 #include <vector>
 
@@ -28,8 +29,6 @@
 namespace lessampler {
 
     namespace {
-
-        constexpr float silence_threshold = -9.2f;
 
         std::int64_t milliseconds_to_samples(double milliseconds, int sample_rate) {
             if (!std::isfinite(milliseconds)) {
@@ -114,6 +113,8 @@ namespace lessampler {
 
         auto model = LoadNeuralModel(resolved.neural_model_path, resolved.neural_threads, spec);
         const MelSpectrogram extractor(spec);
+        // Mel is stored in the spec's log base; the assembly works in natural log.
+        const double log_scale = spec.mel_base == MelBase::Log10 ? std::numbers::ln10 : 1.0;
         auto f0_estimator = CreateF0Estimator(resolved.f0_estimator, resolved);
 
         for (const auto &segment: segments) {
@@ -158,6 +159,15 @@ namespace lessampler {
                 }
             }
 
+            // The global timeline is a hop grid. Delay the segment inside its
+            // first frame so notes keep their sub-hop onset instead of being
+            // pulled up to one hop early.
+            const auto hop = static_cast<std::size_t>(spec.hop_size);
+            const auto lead = start % hop;
+            wave.insert(wave.begin(), lead, 0.0);
+            gains.insert(gains.begin(), lead, gains.front());
+            wave = PadToHop(wave, spec.hop_size);
+
             // Extract raw mel; a single global level shift is applied after
             // assembly so per-note dynamics are not flattened.
             const auto mel = extractor.Extract(wave, spec.sample_rate, 0.0);
@@ -171,7 +181,7 @@ namespace lessampler {
             std::vector<float> uv;
             BuildMelF0Track(track, frames, f0, uv, spec);
 
-            const auto global_start = start / static_cast<std::size_t>(spec.hop_size);
+            const auto global_start = start / hop;
             for (std::size_t k = 0; k < frames; ++k) {
                 const auto global_frame = global_start + k;
                 if (global_frame >= max_frames) {
@@ -192,7 +202,7 @@ namespace lessampler {
                 for (int bin = 0; bin < spec.mel_bins; ++bin) {
                     const auto index = k * static_cast<std::size_t>(spec.mel_bins) + static_cast<std::size_t>(bin);
                     sum_mel[global_frame * static_cast<std::size_t>(spec.mel_bins) + static_cast<std::size_t>(bin)] +=
-                            static_cast<double>(std::exp(mel[index])) * gain;
+                            std::exp(static_cast<double>(mel[index]) * log_scale) * gain;
                 }
 
                 if (uv[k] == 0.0f && f0[k] > 0.0f) {
@@ -210,18 +220,19 @@ namespace lessampler {
         }
 
         const double reference_active = active_rms(reference);
-        const double global_shift = (reference_active > 1e-9 && resolved.neural_target_rms > 0.0)
+        // Only level-normalized vocoders such as NHVSing expect target_rms.
+        const double global_shift = (spec.normalize_mel && reference_active > 1e-9 && resolved.neural_target_rms > 0.0)
                                             ? std::clamp(std::log(resolved.neural_target_rms / reference_active), -3.0, 3.0)
                                             : 0.0;
         LOG_INFO << std::format("Feature level shift: {:.3f} dB", global_shift * 8.685889638);
 
         const auto frames = last_frame + 1;
-        std::vector<float> global_mel(frames * static_cast<std::size_t>(spec.mel_bins), std::log(1e-5f));
+        std::vector<float> global_mel(frames * static_cast<std::size_t>(spec.mel_bins), static_cast<float>(std::log(1e-5) / log_scale));
         for (std::size_t frame = 0; frame < frames; ++frame) {
             for (int bin = 0; bin < spec.mel_bins; ++bin) {
                 const auto index = frame * static_cast<std::size_t>(spec.mel_bins) + static_cast<std::size_t>(bin);
                 if (sum_mel[index] > 0.0) {
-                    global_mel[index] = static_cast<float>(std::log(std::max(sum_mel[index], 1e-5)) + global_shift);
+                    global_mel[index] = static_cast<float>((std::log(std::max(sum_mel[index], 1e-5)) + global_shift) / log_scale);
                 }
             }
         }
@@ -241,7 +252,7 @@ namespace lessampler {
         }
         FillUnvoicedF0(global_f0, global_uv, frames);
 
-        if (*std::ranges::max_element(global_mel) < silence_threshold) {
+        if (*std::ranges::max_element(global_mel) < MelSilenceThreshold(spec)) {
             return {silence(static_cast<std::size_t>(milliseconds_to_samples(total_ms, sample_rate))), sample_rate};
         }
 

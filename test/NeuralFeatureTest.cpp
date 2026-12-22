@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Vocoder/Neural/MelSpectrogram.h"
+#include "Vocoder/Neural/NeuralFeatures.h"
 
 using namespace lessampler;
 
@@ -112,6 +113,37 @@ int main() {
         rejected = true;
     }
     CHECK(rejected);
+
+    // A partial trailing hop keeps its own frame.
+    CHECK_EQ(PadToHop(source, 512).size(), static_cast<std::size_t>(87) * 512);
+    CHECK_EQ(PadToHop(std::vector<double>(1024, 0.0), 512).size(), static_cast<std::size_t>(1024));
+    CHECK(PadToHop(std::vector<double>{}, 512).empty());
+
+    // F0 never blends with the unvoiced zero at a voicing boundary.
+    F0Track track;
+    track.frame_period = 5.0;
+    track.f0.assign(200, 0.0);
+    std::fill(track.f0.begin() + 41, track.f0.begin() + 120, 440.0);
+    std::vector<float> f0;
+    std::vector<float> uv;
+    BuildMelF0Track(track, 80, f0, uv, pc_spec);
+    CHECK(std::ranges::count(uv, 0.0f) > 0);
+    CHECK(std::ranges::count(uv, 1.0f) > 0);
+    for (float value: f0) {
+        CHECK_NEAR(value, 440.0, 1e-3);
+    }
+
+    // A glide is interpolated between analysis frames, not stepped.
+    for (std::size_t i = 0; i < track.f0.size(); ++i) {
+        track.f0[i] = 200.0 + static_cast<double>(i);
+    }
+    BuildMelF0Track(track, 80, f0, uv, pc_spec);
+    for (std::size_t i = 0; i < f0.size(); ++i) {
+        CHECK_NEAR(f0[i], 200.0 + static_cast<double>(i) * 512.0 * 1000.0 / 44100.0 / 5.0, 1e-3);
+    }
+
+    CHECK_NEAR(MelSilenceThreshold(pc_spec), -9.2, 1e-5);
+    CHECK_NEAR(MelSilenceThreshold(log_spec), -9.2 / std::numbers::ln10, 1e-5);
 
     return test::finish();
 }

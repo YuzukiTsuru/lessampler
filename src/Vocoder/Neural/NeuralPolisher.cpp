@@ -27,8 +27,6 @@ namespace lessampler {
 
     namespace {
 
-        constexpr float silence_threshold = -9.2f;
-
         double root_mean_square(std::span<const double> samples) {
             if (samples.empty()) {
                 return 0.0;
@@ -63,13 +61,13 @@ namespace lessampler {
         }
 
         const MelSpectrogram extractor(spec);
-        const auto mel = extractor.Extract(wave, spec.sample_rate, resolved.neural_target_rms);
+        const auto mel = extractor.Extract(PadToHop(wave, spec.hop_size), spec.sample_rate, resolved.neural_target_rms);
         const auto frames = mel.size() / static_cast<std::size_t>(spec.mel_bins);
         if (frames == 0) {
             throw parameter_error("The polish input produced no feature frames");
         }
 
-        if (*std::ranges::max_element(mel) < silence_threshold) {
+        if (*std::ranges::max_element(mel) < MelSilenceThreshold(spec)) {
             return {std::vector<double>(samples.size(), 0.0), sample_rate};
         }
 

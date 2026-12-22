@@ -36,7 +36,7 @@ namespace lessampler {
     /*
      * Everything the neural front end needs to match a vocoder graph. The
      * defaults are NHVSing-compatible; "pc-nsf-hifigan" switches to the
-     * OpenVPI 44.1 kHz / hop 512 / log10 mel contract and lets every field be
+     * OpenVPI 44.1 kHz / hop 512 / natural-log mel contract and lets every field be
      * overridden in [neural].
      */
     struct NeuralVocoderSpec {

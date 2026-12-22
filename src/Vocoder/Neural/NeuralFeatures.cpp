@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <numbers>
 
 #include "Vocoder/Neural/MelSpectrogram.h"
 
@@ -35,10 +37,32 @@ namespace lessampler {
                 return track.f0.back();
             }
             const double fraction = position - static_cast<double>(index);
-            return track.f0[index] * (1.0 - fraction) + track.f0[index + 1] * fraction;
+            const double left = track.f0[index];
+            const double right = track.f0[index + 1];
+            if (left > 0.0 && right > 0.0) {
+                return left * (1.0 - fraction) + right * fraction;
+            }
+            // Zero marks an unvoiced frame, not a frequency. Interpolating
+            // toward it would feed the vocoder a pitch dive at every
+            // voicing boundary.
+            return fraction < 0.5 ? left : right;
         }
 
     }// namespace
+
+    float MelSilenceThreshold(const NeuralVocoderSpec &spec) {
+        constexpr double threshold = -9.2;
+        return static_cast<float>(spec.mel_base == MelBase::Log10 ? threshold / std::numbers::ln10 : threshold);
+    }
+
+    std::vector<double> PadToHop(std::span<const double> samples, int hop_size) {
+        std::vector<double> padded(samples.begin(), samples.end());
+        if (hop_size > 0) {
+            const auto hop = static_cast<std::size_t>(hop_size);
+            padded.resize((padded.size() + hop - 1) / hop * hop, 0.0);
+        }
+        return padded;
+    }
 
     void FillUnvoicedF0(std::vector<float> &f0, std::span<const float> uv, std::size_t frames) {
         if (frames == 0 || f0.size() < frames || uv.size() < frames) {

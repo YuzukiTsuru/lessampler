@@ -21,8 +21,22 @@
 namespace lessampler {
 
     /*
+     * A segment whose loudest log-mel bin stays below this is silence. The
+     * value is NHVSing's -9.2 (natural log), converted to the spec's log base.
+     */
+    [[nodiscard]] float MelSilenceThreshold(const NeuralVocoderSpec &spec);
+
+    /*
+     * Zero-pad to a whole number of hops. The mel front end drops a trailing
+     * partial hop, which would leave up to hop_size - 1 samples of silence at
+     * the end of the vocoder output.
+     */
+    [[nodiscard]] std::vector<double> PadToHop(std::span<const double> samples, int hop_size);
+
+    /*
      * Resample an F0 track onto mel-frame times and fill unvoiced stretches
      * with interpolated F0. uv is 0 for voiced frames and 1 for unvoiced.
+     * Voiced and unvoiced neighbours are never blended: the nearest one wins.
      * The frame time and F0 clamp come from the vocoder spec.
      */
     void BuildMelF0Track(const F0Track &track, std::size_t frames, std::vector<float> &f0,

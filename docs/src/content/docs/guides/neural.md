@@ -36,6 +36,8 @@ threads = 4
 
 The preset uses hop 512, natural-log Slaney mel, `mel` + `f0` inputs and no uv input. Mel is time-major; the model adapter reads the ONNX input shapes and accepts a 2-D `[1,T]` or 3-D `[1,1,T]` F0 tensor. Mel RMS normalization is disabled because the PC-NSF mel comes from an acoustic model, not a normalized waveform.
 
+All neural modes interpolate F0 only between voiced frames, so a voicing boundary never produces a pitch dive, and pad the input to a whole hop so note tails are not cut.
+
 On the 245 s reference song, PC-NSF whole-song polish scores about the same as NHVSing (3.18 full, 3.60 on the 35–80 s high-note excerpt vs 3.69). The per-note neural path improves the high excerpt from 2.99 to 3.26 but scores lower overall (2.82). PC-NSF is an alternative, not the default; A/B it on the target voicebank.
 
 ## RMVPE F0 estimator
@@ -65,7 +67,7 @@ Input is resampled to 16 kHz; RMVPE frames are 10 ms and are resampled to `[audi
 
 ## Feature-level assembly
 
-`lessampler --feature-plan plan.toml` avoids double vocoding. It reuses the wavtool plan, slices each note WAV by `skip_ms`/`length_ms`, extracts raw mel and F0, applies the UST envelope in mel/F0 space, and sums the notes on one global timeline. A single global level shift maps the assembled mix to the model's target RMS while preserving per-note dynamics. NHVSing runs once over the whole song; the output is level-matched to a reference mix built from the same note buffers.
+`lessampler --feature-plan plan.toml` avoids double vocoding. It reuses the wavtool plan, slices each note WAV by `skip_ms`/`length_ms`, extracts raw mel and F0, applies the UST envelope in mel/F0 space, and sums the notes on one global timeline. Notes keep their sub-hop onset on the mel grid. For level-normalized models such as NHVSing, a single global level shift maps the assembled mix to the model's target RMS while preserving per-note dynamics; PC-NSF receives the original level. NHVSing runs once over the whole song; the output is level-matched to a reference mix built from the same note buffers.
 
 Feature-level assembly is meant for WORLD or LLSM note renders. Feeding it per-note neural renders would run the vocoder twice. `scripts/render_ust.py --feature` selects it instead of wavtool assembly.
 
