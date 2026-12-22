@@ -79,7 +79,7 @@ namespace lessampler {
         const std::string data = std::format(
                 "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
                 audio_model_frame_period,
-                fft_size,
+                custom_fft_size ? fft_size : 0,
                 model_amp,
                 f0_speed,
                 f0_dio_floor,

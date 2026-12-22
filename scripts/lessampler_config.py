@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate a lessampler.less preset for a synthesis scenario.
 
-The script writes a complete TOML configuration; it does not download models.
+The script writes the settings a scenario needs and leaves the rest automatic; it does not download models.
 Model paths are resolved to absolute paths and checked for existence.
 """
 from __future__ import annotations
@@ -10,8 +10,6 @@ import argparse
 import subprocess
 import sys
 from pathlib import Path
-
-FRAME_PERIOD = 5.804988662131519
 
 
 def _config_version() -> str:
@@ -227,46 +225,24 @@ def build_config(scenario: str, args: argparse.Namespace) -> str:
         "",
         "[audio_model]",
         f'backend = "{spec["backend"]}"',
-        f"frame_period = {FRAME_PERIOD}",
-        'fft_size = "auto"',
-        "model_amp = 0.85",
         "",
         "[f0]",
         f'estimator = "{spec["f0"]}"',
-        "f0_speed = 1",
-        "f0_dio_floor = 40.0",
-        "f0_harvest_floor = 40.0",
-        "f0_ceil = 800.0",
-        "f0_cheap_trick_floor = 71.0",
-        "f0_allow_range = 0.1",
     ]
     if rmvpe:
         lines.extend(_path_comment(rmvpe_path, "rmvpe"))
-        lines.extend([
-            f"neural_model_path = {_toml_path(rmvpe_path, 'rmvpe')}",
-            "neural_threads = 0",
-            "neural_threshold = 0.03",
-            "neural_floor = 40.0",
-            "neural_ceil = 1200.0",
-        ])
-    lines.extend([
-        "",
-        "[ap]",
-        "ap_threshold = 0.1",
-        "",
-    ])
+        lines.append(f"neural_model_path = {_toml_path(rmvpe_path, 'rmvpe')}")
+    lines.append("")
     if neural_key:
+        lines.append("[neural]")
+        if frontend != "world":
+            lines.append(f'frontend = "{frontend}"')
         lines.extend([
-            "[neural]",
-            f'frontend = "{frontend}"',
-            "source_hop = 128",
             f'preset = "{"pc-nsf-hifigan" if neural_key == "pcnsf" else "nhv"}"',
         ])
         lines.extend(_path_comment(model_path, neural_key))
         lines.extend([
             f"model_path = {_toml_path(model_path, neural_key)}",
-            "threads = 0",
-            "target_rms = 0.111",
             "",
         ])
     lines.extend([
@@ -275,8 +251,6 @@ def build_config(scenario: str, args: argparse.Namespace) -> str:
         "",
         "[style]",
         'default = "natural"',
-        "amount = 1.0",
-        "morph_ms = 0.0",
         "",
     ])
     return "\n".join(lines)

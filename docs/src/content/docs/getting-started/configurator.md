@@ -3,7 +3,7 @@ title: "Configuration configurator"
 description: "Generate lessampler.less presets for common synthesis scenarios."
 ---
 
-`scripts/lessampler_config.py` writes a complete `lessampler.less` for a named scenario. It does not download model weights; it fills model paths, warns when they are missing, and otherwise leaves the files alone.
+`scripts/lessampler_config.py` writes a short `lessampler.less` for a named scenario. It does not download model weights; it fills model paths, warns when they are missing, and otherwise leaves the files alone.
 
 ```bash
 python3 scripts/lessampler_config.py --list

@@ -124,7 +124,7 @@ namespace lessampler {
                 } else {
                     invalid_value("audio_model", "fft_size", "expected \"auto\" or an integer");
                 }
-            } else {
+            } else if (fft_node) {
                 const auto int_value = read_int(*section, "audio_model", "fft_size", configure.fft_size);
                 if (int_value <= 0) {
                     invalid_value("audio_model", "fft_size", "must be greater than zero");

@@ -3,7 +3,36 @@ title: "Configuration"
 description: "lessampler.less, model caches and performance."
 ---
 
-`lessampler.less` is created next to the executable on first run. It is TOML. Delete it to regenerate defaults. To generate a complete file for a known use case, use the [configuration configurator](configurator.md); neural model downloads and ONNX Runtime setup are in [DNN deployment](../guides/neural-deployment.md).
+`lessampler.less` is created next to the executable on first run. It is TOML and holds only the settings worth choosing:
+
+```toml
+[config]
+version = "git-hash"
+debug = false
+
+[audio_model]
+backend = "world"        # "world", "llsm", or "neural"
+
+[f0]
+neural_model_path = ""   # optional RMVPE pitch model
+
+[neural]
+preset = "nhv"           # "nhv" or "pc-nsf-hifigan"
+model_path = ""          # vocoder model for backend = "neural" and --polish
+
+[master]
+preset = "warm"          # "none", "natural", "warm", or "power"
+
+[style]
+default = "natural"      # "natural", "clear", "cry", or "growl"
+```
+
+Everything else is automatic. Noise in the samples, pitch-tracking errors and uneven recording levels are measured and corrected per sample, so there is nothing to set for a poor voicebank. For a known use case the [configurator](configurator.md) writes the file; model downloads are in [DNN deployment](../guides/neural-deployment.md).
+
+The advanced keys below still work in `lessampler.less` and `lessvoice.less`. Files written by older versions keep working unchanged.
+
+<details>
+<summary>Advanced keys and their defaults</summary>
 
 ```toml
 [config]
@@ -68,6 +97,8 @@ default = "natural"         # "natural", "clear", "cry", or "growl"
 amount = 1.0                # 0..1, scales the default weight
 morph_ms = 0.0              # 0 = spread a start>end morph over the note
 ```
+
+</details>
 
 `backend` selects the synthesis path. Selecting a backend that is not compiled in throws a `parameter_error`. `[neural] model_path` is required by the neural backend, `--polish`, and `--feature-plan`; model weights are not bundled, and download locations are listed in [DNN deployment](../guides/neural-deployment.md). `[neural] preset = "pc-nsf-hifigan"` selects the OpenVPI 44.1 kHz / hop 512 / `mel`+`f0` contract; the remaining fields override the preset for other vocoders. Preset names are case-insensitive and stored canonical.
 

@@ -1,5 +1,6 @@
 #include "TestSupport.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -7,6 +8,7 @@
 
 #include "Config/ConfigLoader.h"
 #include "Config/ConfigResolver.h"
+#include "Config/ConfigWriter.h"
 #include "Config/VoicebankConfig.h"
 #include "Core/Error.h"
 
@@ -48,11 +50,13 @@ int main() {
         const std::string content((std::istreambuf_iterator<char>(default_config)),
                                   std::istreambuf_iterator<char>());
         CHECK(content.find("backend = \"world\"") != std::string::npos);
-        CHECK(content.find("estimator = \"auto\"") != std::string::npos);
         CHECK(content.find("f0_mode") == std::string::npos);
         CHECK(content.find("[neural]") != std::string::npos);
-        CHECK(content.find("frontend = \"world\"") != std::string::npos);
         CHECK(content.find("[style]") != std::string::npos);
+        // Only the settings worth choosing; the rest is automatic.
+        CHECK(std::ranges::count(content, '=') <= 12);
+        CHECK(content.find("mel_bins") == std::string::npos);
+        CHECK_EQ(config.fingerprint(), Config{}.fingerprint());
     }
 
     const auto custom_dir = root / "custom";
@@ -108,6 +112,29 @@ morph_ms = 120.0
     CHECK_EQ(config.style_default, VoiceStyleKind::clear);
     CHECK_NEAR(config.style_amount, 0.5, 1e-12);
     CHECK_NEAR(config.style_morph_ms, 120.0, 1e-12);
+
+    // Writing a config keeps every non-default value.
+    {
+        const auto copy_dir = root / "copy";
+        std::filesystem::create_directories(copy_dir);
+        auto changed = config;
+        changed.neural_spec = CreateNeuralVocoderPreset(NeuralVocoderPresetKind::pc_nsf_hifigan);
+        changed.neural_spec.mel_bins = 80;
+        WriteConfig(copy_dir / "lessampler.less", changed);
+        const auto copy = ConfigLoader(copy_dir).GetConfig();
+        CHECK_EQ(copy.fingerprint(), changed.fingerprint());
+        CHECK_EQ(copy.neural_spec.fingerprint(), changed.neural_spec.fingerprint());
+        CHECK_EQ(copy.neural_source_hop, changed.neural_source_hop);
+        CHECK_NEAR(copy.neural_target_rms, changed.neural_target_rms, 1e-12);
+        CHECK_EQ(copy.vocoder, changed.vocoder);
+        CHECK_NEAR(copy.style_morph_ms, 120.0, 1e-12);
+    }
+
+    // A section without fft_size leaves the automatic size alone.
+    const auto partial_dir = root / "partial";
+    std::filesystem::create_directories(partial_dir);
+    write_file(partial_dir / "lessampler.less", "[audio_model]\nmodel_amp = 0.5\n");
+    CHECK(!ConfigLoader(partial_dir).GetConfig().custom_fft_size);
 
     const auto frontend_dir = root / "frontend-wave";
     std::filesystem::create_directories(frontend_dir);

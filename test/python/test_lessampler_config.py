@@ -46,7 +46,7 @@ class ConfiguratorTest(unittest.TestCase):
                 self.assertEqual(parsed["master"]["preset"], spec["master"])
                 if spec.get("neural"):
                     self.assertIn("neural", parsed)
-                    self.assertEqual(parsed["neural"]["source_hop"], 128)
+                    self.assertIn("model_path", parsed["neural"])
                 if spec.get("rmvpe"):
                     self.assertIn("neural_model_path", parsed["f0"])
                 if spec.get("frontend"):

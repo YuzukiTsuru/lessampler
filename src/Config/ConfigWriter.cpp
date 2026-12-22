@@ -13,128 +13,141 @@
 #include <format>
 #include <fstream>
 #include <string>
+#include <string_view>
+#include <type_traits>
 
 #include "Core/Error.h"
 #include "Core/Text.h"
 
 namespace lessampler {
 
+    namespace {
+
+        // The settings of one section that differ from their defaults.
+        class ChangedKeys {
+        public:
+            template<typename T>
+            void Add(std::string_view key, const T &value, const T &fallback) {
+                if (value == fallback) {
+                    return;
+                }
+                if constexpr (std::is_same_v<T, std::string>) {
+                    text_ += std::format("{} = {}\n", key, TomlQuote(value));
+                } else {
+                    text_ += std::format("{} = {}\n", key, value);
+                }
+            }
+
+            // Values stored as an enum, by name.
+            void AddName(std::string_view key, std::string_view value, std::string_view fallback) {
+                Add(key, std::string(value), std::string(fallback));
+            }
+
+            [[nodiscard]] const std::string &text() const { return text_; }
+
+        private:
+            std::string text_;
+        };
+
+    }// namespace
+
     std::string FormatConfig(const Config &configure) {
-        const std::string fft_size = configure.custom_fft_size ? std::to_string(configure.fft_size) : "\"auto\"";
-        return std::format(R"(# lessampler configuration
-# Changing audio_model, f0, or ap settings invalidates existing .lessaudio caches.
+        const Config defaults;
+
+        ChangedKeys model;
+        model.Add("frame_period", configure.audio_model_frame_period, defaults.audio_model_frame_period);
+        if (configure.custom_fft_size) {
+            model.Add("fft_size", configure.fft_size, 0);
+        }
+        model.Add("model_amp", configure.model_amp, defaults.model_amp);
+
+        ChangedKeys f0;
+        f0.AddName("estimator", F0EstimatorKindName(configure.f0_estimator), F0EstimatorKindName(defaults.f0_estimator));
+        f0.Add("f0_speed", configure.f0_speed, defaults.f0_speed);
+        f0.Add("f0_dio_floor", configure.f0_dio_floor, defaults.f0_dio_floor);
+        f0.Add("f0_harvest_floor", configure.f0_harvest_floor, defaults.f0_harvest_floor);
+        f0.Add("f0_ceil", configure.f0_ceil, defaults.f0_ceil);
+        f0.Add("f0_cheap_trick_floor", configure.f0_cheap_trick_floor, defaults.f0_cheap_trick_floor);
+        f0.Add("f0_allow_range", configure.f0_allow_range, defaults.f0_allow_range);
+        f0.Add("neural_threads", configure.f0_neural_threads, defaults.f0_neural_threads);
+        f0.Add("neural_threshold", configure.f0_neural_threshold, defaults.f0_neural_threshold);
+        f0.Add("neural_floor", configure.f0_neural_floor, defaults.f0_neural_floor);
+        f0.Add("neural_ceil", configure.f0_neural_ceil, defaults.f0_neural_ceil);
+
+        ChangedKeys ap;
+        ap.Add("ap_threshold", configure.ap_threshold, defaults.ap_threshold);
+
+        // The preset already describes the model; write only what it does not.
+        const auto &spec = configure.neural_spec;
+        const auto preset_kind = ParseNeuralVocoderPresetKind(spec.preset);
+        const auto preset = CreateNeuralVocoderPreset(preset_kind.value_or(NeuralVocoderPresetKind::nhv));
+        ChangedKeys neural;
+        neural.AddName("frontend", NeuralFrontendKindName(configure.neural_frontend),
+                       NeuralFrontendKindName(defaults.neural_frontend));
+        neural.Add("source_hop", configure.neural_source_hop, defaults.neural_source_hop);
+        neural.Add("threads", configure.neural_threads, defaults.neural_threads);
+        neural.Add("target_rms", configure.neural_target_rms, defaults.neural_target_rms);
+        neural.Add("sample_rate", spec.sample_rate, preset.sample_rate);
+        neural.Add("hop_size", spec.hop_size, preset.hop_size);
+        neural.Add("fft_size", spec.fft_size, preset.fft_size);
+        neural.Add("mel_bins", spec.mel_bins, preset.mel_bins);
+        neural.Add("mel_fmin", spec.mel_fmin, preset.mel_fmin);
+        neural.Add("mel_fmax", spec.mel_fmax, preset.mel_fmax);
+        neural.AddName("mel_base", NeuralVocoderSpec::mel_base_name(spec.mel_base),
+                       NeuralVocoderSpec::mel_base_name(preset.mel_base));
+        neural.AddName("mel_scale", NeuralVocoderSpec::mel_scale_name(spec.mel_scale),
+                       NeuralVocoderSpec::mel_scale_name(preset.mel_scale));
+        neural.AddName("mel_layout", NeuralVocoderSpec::mel_layout_name(spec.mel_layout),
+                       NeuralVocoderSpec::mel_layout_name(preset.mel_layout));
+        neural.Add("has_f0", spec.has_f0, preset.has_f0);
+        neural.Add("has_uv", spec.has_uv, preset.has_uv);
+        neural.Add("pitch_controllable", spec.pitch_controllable, preset.pitch_controllable);
+        neural.Add("normalize_mel", spec.normalize_mel, preset.normalize_mel);
+        neural.Add("f0_min", spec.f0_min, preset.f0_min);
+        neural.Add("f0_max", spec.f0_max, preset.f0_max);
+        neural.Add("mel_input", spec.mel_input, preset.mel_input);
+        neural.Add("f0_input", spec.f0_input, preset.f0_input);
+        neural.Add("uv_input", spec.uv_input, preset.uv_input);
+        neural.Add("waveform_output", spec.waveform_output, preset.waveform_output);
+
+        ChangedKeys style;
+        style.Add("amount", configure.style_amount, defaults.style_amount);
+        style.Add("morph_ms", configure.style_morph_ms, defaults.style_morph_ms);
+
+        std::string text = std::format(R"(# lessampler configuration
+# These are the settings worth choosing; everything else is automatic.
+# The advanced keys are listed in the documentation and still work here.
 
 [config]
 version = {}
 debug = {}
 
 [audio_model]
-backend = "{}"           # "world", "llsm", or "neural"
-frame_period = {}
-fft_size = {}        # "auto" or an integer such as 1024
-model_amp = {}           # 0 disables AutoAMP before modeling
-
+backend = "{}"  # "world", "llsm", or "neural"
+{}
 [f0]
-estimator = "{}"         # "auto", "harvest", "dio", "llsm", or "neural"
-f0_speed = {}
-f0_dio_floor = {}
-f0_harvest_floor = {}
-f0_ceil = {}
-f0_cheap_trick_floor = {}
-f0_allow_range = {}
-neural_model_path = {}   # RMVPE ONNX model; independent of [neural] model_path
-neural_threads = {}
-neural_threshold = {}
-neural_floor = {}
-neural_ceil = {}
-
-[ap]
-ap_threshold = {}
-
+neural_model_path = {}  # optional RMVPE pitch model
+{}
 [neural]
-# NHVSing-compatible ONNX model used by backend = "neural".
-frontend = {}          # "world", "world-spectral", "source-mel", or "source-wave"
-source_hop = {}        # mel hop used by the source-mel frontend
-preset = {}            # "nhv" or "pc-nsf-hifigan"
-model_path = {}
-threads = {}           # 0 lets ONNX Runtime choose
-target_rms = {}        # feature normalization used during training
-sample_rate = {}
-hop_size = {}
-fft_size = {}
-mel_bins = {}
-mel_fmin = {}
-mel_fmax = {}
-mel_base = {}          # "e" or "10"
-mel_scale = {}         # "slaney" or "htk"
-mel_layout = {}        # "time-major" or "bin-major"
-has_f0 = {}
-has_uv = {}
-pitch_controllable = {}
-normalize_mel = {}
-f0_min = {}
-f0_max = {}
-mel_input = {}
-f0_input = {}
-uv_input = {}
-waveform_output = {}
-
+preset = {}  # "nhv" or "pc-nsf-hifigan"
+model_path = {}  # vocoder model for backend = "neural" and --polish
+{}
 [master]
-preset = {}            # none / natural / warm / power
+preset = {}  # "none", "natural", "warm", or "power"
 
 [style]
-default = {}            # natural / clear / cry / growl
-amount = {}
-morph_ms = {}
-)",
-                           TomlQuote(configure.version),
-                           configure.debug_mode,
-                           VocoderKindName(configure.vocoder),
-                           configure.audio_model_frame_period,
-                           fft_size,
-                           configure.model_amp,
-                           F0EstimatorKindName(configure.f0_estimator),
-                           configure.f0_speed,
-                           configure.f0_dio_floor,
-                           configure.f0_harvest_floor,
-                           configure.f0_ceil,
-                           configure.f0_cheap_trick_floor,
-                           configure.f0_allow_range,
-                           TomlQuote(configure.f0_neural_model_path),
-                           configure.f0_neural_threads,
-                           configure.f0_neural_threshold,
-                           configure.f0_neural_floor,
-                           configure.f0_neural_ceil,
-                           configure.ap_threshold,
-                           TomlQuote(NeuralFrontendKindName(configure.neural_frontend)),
-                           configure.neural_source_hop,
-                           TomlQuote(configure.neural_spec.preset),
-                           TomlQuote(configure.neural_model_path),
-                           configure.neural_threads,
-                           configure.neural_target_rms,
-                           configure.neural_spec.sample_rate,
-                           configure.neural_spec.hop_size,
-                           configure.neural_spec.fft_size,
-                           configure.neural_spec.mel_bins,
-                           configure.neural_spec.mel_fmin,
-                           configure.neural_spec.mel_fmax,
-                           TomlQuote(NeuralVocoderSpec::mel_base_name(configure.neural_spec.mel_base)),
-                           TomlQuote(NeuralVocoderSpec::mel_scale_name(configure.neural_spec.mel_scale)),
-                           TomlQuote(NeuralVocoderSpec::mel_layout_name(configure.neural_spec.mel_layout)),
-                           configure.neural_spec.has_f0,
-                           configure.neural_spec.has_uv,
-                           configure.neural_spec.pitch_controllable,
-                           configure.neural_spec.normalize_mel,
-                           configure.neural_spec.f0_min,
-                           configure.neural_spec.f0_max,
-                           TomlQuote(configure.neural_spec.mel_input),
-                           TomlQuote(configure.neural_spec.f0_input),
-                           TomlQuote(configure.neural_spec.uv_input),
-                           TomlQuote(configure.neural_spec.waveform_output),
-                           TomlQuote(configure.master_preset),
-                           TomlQuote(VoiceStyleKindName(configure.style_default)),
-                           configure.style_amount,
-                           configure.style_morph_ms);
+default = {}  # "natural", "clear", "cry", or "growl"
+{})",
+                                       TomlQuote(configure.version), configure.debug_mode,
+                                       VocoderKindName(configure.vocoder), model.text(),
+                                       TomlQuote(configure.f0_neural_model_path), f0.text(), TomlQuote(spec.preset),
+                                       TomlQuote(configure.neural_model_path), neural.text(),
+                                       TomlQuote(configure.master_preset),
+                                       TomlQuote(VoiceStyleKindName(configure.style_default)), style.text());
+        if (!ap.text().empty()) {
+            text += "\n[ap]\n" + ap.text();
+        }
+        return text;
     }
 
     void WriteConfig(const std::filesystem::path &path, const Config &configure) {
