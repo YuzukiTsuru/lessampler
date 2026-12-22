@@ -8,7 +8,7 @@ import unittest
 import wave
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utau-cli"))
 
 from lessampler_host import breath, expression, pitch, plan, ust  # noqa: E402
 from lessampler_host.oto import OtoEntry  # noqa: E402

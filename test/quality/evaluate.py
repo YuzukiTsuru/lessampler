@@ -35,7 +35,7 @@ DEFAULT_MIN_CHUNK_RMS = 1e-3
 DEFAULT_F0_MARGIN_MS = 30.0
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "python"))
+sys.path.insert(0, str(ROOT / "test" / "utau-cli"))
 
 from lessampler_host.breath import is_breath_lyric  # noqa: E402
 from lessampler_host.expression import default_expression, effective_vbr  # noqa: E402

@@ -82,12 +82,12 @@ WORLD is always built. LLSM (`libllsm2`, GPLv3) and the neural backend are optio
 
 ## Rendering a UST
 
-`scripts/render_ust.py` (implemented in `python/lessampler_host`) renders a `.ust` with `lessampler` and assembles the notes with the same binary in wavtool mode. The host applies preutterance/overlap placement, UST envelopes, velocity, `prefix.map` pitch folders, and the oto cutoff. Touching notes are crossfaded, phase-aligned and level-matched; `--join classic` turns that off:
+`test/utau-cli/render_ust.py` (implemented in `test/utau-cli/lessampler_host`) renders a `.ust` with `lessampler` and assembles the notes with the same binary in wavtool mode. The host applies preutterance/overlap placement, UST envelopes, velocity, `prefix.map` pitch folders, and the oto cutoff. Touching notes are crossfaded, phase-aligned and level-matched; `--join classic` turns that off:
 
 ```bash
 ./scripts/render_data.sh
 
-python3 scripts/render_ust.py \
+python3 test/utau-cli/render_ust.py \
   --ust path/to/song.ust \
   --voicebank path/to/voicebank \
   --output build/song.wav \

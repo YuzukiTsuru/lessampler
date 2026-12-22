@@ -128,7 +128,7 @@ With the OpenUtau package, the adapter uses the `waveform` + `threshold` inputs 
 
 ### Whole-song and feature paths
 
-`lessampler --polish mix.wav out.wav` and `lessampler --feature-plan plan.toml` also use `[neural] model_path`. They do not require `backend = "neural"`: the usual setup is a WORLD or LLSM note pass followed by one neural pass. `scripts/render_ust.py --polish` and `--feature` select them.
+`lessampler --polish mix.wav out.wav` and `lessampler --feature-plan plan.toml` also use `[neural] model_path`. They do not require `backend = "neural"`: the usual setup is a WORLD or LLSM note pass followed by one neural pass. `test/utau-cli/render_ust.py --polish` and `--feature` select them.
 
 ## Runtime notes
 

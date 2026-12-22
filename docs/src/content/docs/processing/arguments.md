@@ -94,7 +94,7 @@ The parser throws when the offset and last-unused section exceed the sample, whe
 | `Envelope` | UST envelope string; default `0,5,35,0,100,100,0,%,0,10,100` |
 | `PBS` / `PBW` / `PBY` | pitch start, widths and values; also suppresses automatic vibrato and portamento |
 
-`scripts/render_ust.py` adds automatic vibrato to plain long notes, automatic portamento to adjacent notes, and automatic breath into phrase gaps. It only fills gaps: explicit `VBR`, pitch curves, and breath notes take precedence. See [Expression and voice color](../guides/expression.md).
+`test/utau-cli/render_ust.py` adds automatic vibrato to plain long notes, automatic portamento to adjacent notes, and automatic breath into phrase gaps. It only fills gaps: explicit `VBR`, pitch curves, and breath notes take precedence. See [Expression and voice color](../guides/expression.md).
 
 ## oto.ini and prefix.map
 

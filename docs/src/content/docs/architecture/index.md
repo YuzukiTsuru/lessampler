@@ -35,7 +35,7 @@ The optional F0 targets never link `Pitch` back; `LlsmF0Estimator` constructs `W
 
 Voice color is not a factory axis. `NoteParams.style` carries additive clear/cry/growl weights; WORLD and LLSM apply the spectral part per output frame, and `RenderEngine` applies `GrowlShaper` after any backend. Style is synthesis-only and stays out of `Config::fingerprint()`, so changing a color or a per-note `C>Y` morph reuses the analysis cache.
 
-Automatic breath, vibrato, and portamento live in `python/lessampler_host`, not in the resampler. They need the song context that a per-note process does not have, and they only fill gaps left by explicit UST data.
+Automatic breath, vibrato, and portamento live in `test/utau-cli/lessampler_host`, not in the resampler. They need the song context that a per-note process does not have, and they only fill gaps left by explicit UST data.
 
 ## Caches
 

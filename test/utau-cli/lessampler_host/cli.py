@@ -1,4 +1,4 @@
-"""Command line of scripts/render_ust.py."""
+"""Command line of test/utau-cli/render_ust.py."""
 from __future__ import annotations
 
 import argparse

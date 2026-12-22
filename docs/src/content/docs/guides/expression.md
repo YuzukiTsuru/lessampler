@@ -64,7 +64,7 @@ The host synthesizes vibrato only when all of these are true:
 The default is a 180 ms delay, a 200 ms fade-in, 5.4 Hz, and 28 cents. It reuses the same pitch-encoding path as an explicit UST `VBR`, so `lessampler --f0` and the quality evaluation see the same target.
 
 ```bash
-python3 scripts/render_ust.py --ust song.ust --voicebank bank --output out.wav --no-auto-vibrato
+python3 test/utau-cli/render_ust.py --ust song.ust --voicebank bank --output out.wav --no-auto-vibrato
 ```
 
 ## Automatic portamento

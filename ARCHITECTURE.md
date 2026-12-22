@@ -42,7 +42,7 @@ src/
     World/             WORLD analyzer, transform, synthesizer, cache
     Neural/            ONNX vocoder, frontends, mel, polish, feature assembly
     Llsm/              LLSM backend, layer-1 cache, compatibility header
-python/lessampler_host/  UST host: ust, oto, pitch, expression, breath,
+test/utau-cli/lessampler_host/  UST host: ust, oto, pitch, expression, breath,
                          placement, plan, render, cli
 scripts/                 command-line entry points
 test/                    unit/, integration/, python/, quality/
@@ -112,7 +112,7 @@ song-level timeline but only fill gaps left by explicit UST `VBR`,
 
 ## Assembly and neural paths
 
-`scripts/render_ust.py` computes the UTAU placement, invokes the resampler per
+`test/utau-cli/render_ust.py` computes the UTAU placement, invokes the resampler per
 note, and either hands the buffers back to `lessampler` in wavtool mode or to
 feature-level neural assembly. The same binary selects wavtool mode from the
 classic 15-argument UTAU form or from `--plan`. The wavtool applies UST

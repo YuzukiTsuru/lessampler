@@ -3,7 +3,7 @@ title: "Rendering a UST"
 description: "The wavtool mode, the UST host, placement and envelopes."
 ---
 
-`scripts/render_ust.py` is a UTAU host; the code is the `python/lessampler_host` package. It reads a `.ust`, selects the closest `oto.ini` entry for each note, invokes `lessampler` once per note, and assembles the buffers with the same binary in wavtool mode.
+`test/utau-cli/render_ust.py` is a UTAU host; the code is the `test/utau-cli/lessampler_host` package. It reads a `.ust`, selects the closest `oto.ini` entry for each note, invokes `lessampler` once per note, and assembles the buffers with the same binary in wavtool mode.
 
 ## Wavtool mode
 
@@ -64,7 +64,7 @@ LESSAMPLER_POLISH=1 ./scripts/render_data.sh    # wavtool mix + whole-song polis
 Or point the host at extracted files:
 
 ```bash
-python3 scripts/render_ust.py \
+python3 test/utau-cli/render_ust.py \
   --ust path/to/song.ust \
   --voicebank path/to/voicebank \
   --output build/song.wav \

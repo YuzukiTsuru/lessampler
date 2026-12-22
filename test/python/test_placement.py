@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utau-cli"))
 
 from lessampler_host.oto import OtoEntry, parse_oto, select_entry  # noqa: E402
 from lessampler_host.placement import MIN_JOIN_MS, note_timing, place_note, resolve_overlaps  # noqa: E402
