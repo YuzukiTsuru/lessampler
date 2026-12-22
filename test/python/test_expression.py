@@ -2,11 +2,14 @@
 """Unit tests for the host-side automatic expression helpers."""
 from __future__ import annotations
 
+import math
+import subprocess
 import sys
 import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utau-cli"))
 
@@ -69,24 +72,82 @@ class PortamentoTest(unittest.TestCase):
             expression.auto_portamento_glide({}, 60, 64, 50.0, 1000.0, settings["portamento"])
         )
 
-    def test_fallback_points_hold_then_glide(self) -> None:
-        self.assertEqual(
-            pitch.fallback_pitch_points(-200.0, 40.0, 70.0),
-            [(-200.0, 40.0), (-70.0, 40.0), (0.0, 0.0)],
+
+class SongPitchTest(unittest.TestCase):
+    @staticmethod
+    def song(*notes: tuple[int, float, float, dict[str, str]], auto: bool = True) -> pitch.SongPitch:
+        settings = expression.default_expression()
+        settings["portamento"]["enabled"] = auto
+        settings["vibrato"]["enabled"] = auto
+        timed = [ust.TimedNote(i, fields, "あ", midi, start, length) for i, (midi, start, length, fields) in enumerate(notes)]
+        return pitch.SongPitch(timed, settings, [100.0] * len(timed))
+
+    def test_curve_after_a_note_starts_at_its_pitch(self) -> None:
+        for pbs in ("-25", "-25;0.0", "-25;30"):
+            song = self.song((60, 0.0, 400.0, {}), (64, 400.0, 400.0, {"PBS": pbs, "PBW": "50", "PBY": "0"}))
+            self.assertAlmostEqual(song.value(1, 300.0), 600.0)
+            self.assertAlmostEqual(song.value(1, 375.0), 600.0)
+            self.assertAlmostEqual(song.value(1, 400.0), 620.0)
+            self.assertAlmostEqual(song.value(1, 425.0), 640.0)
+
+    def test_curve_after_a_rest_uses_its_own_height(self) -> None:
+        song = self.song((60, 0.0, 400.0, {}), (64, 900.0, 400.0, {"PBS": "-20;-15", "PBW": "40", "PBY": "0"}))
+        self.assertAlmostEqual(song.value(1, 800.0), 625.0)
+        self.assertAlmostEqual(song.value(1, 920.0), 640.0)
+        self.assertAlmostEqual(song.value(0, 399.0), 600.0)
+
+    def test_plain_note_after_a_rest_stays_on_pitch(self) -> None:
+        song = self.song((60, 0.0, 400.0, {}), (64, 900.0, 400.0, {}))
+        self.assertAlmostEqual(song.value(1, 800.0), 640.0)
+
+    def test_both_sides_of_a_join_share_one_curve(self) -> None:
+        song = self.song(
+            (60, 0.0, 400.0, {"VBR": "80,150,40,0,0,0"}),
+            (64, 400.0, 400.0, {"PBS": "-60", "PBW": "90", "PBY": "0"}),
+            (62, 800.0, 400.0, {}),
         )
-        self.assertEqual(
-            pitch.fallback_pitch_points(-200.0, 40.0, None),
-            [(-200.0, 40.0), (0.0, 0.0)],
-        )
-        self.assertEqual(
-            pitch.fallback_pitch_points(-200.0, 0.0, 70.0),
-            [(-200.0, 0.0), (0.0, 0.0)],
-        )
+        for time_ms in range(250, 1150, 7):
+            values = {round(song.value(index, float(time_ms)), 9) for index in range(3)}
+            self.assertEqual(len(values), 1, time_ms)
+
+    def test_late_curve_holds_the_previous_pitch(self) -> None:
+        song = self.song((60, 0.0, 400.0, {}), (62, 400.0, 400.0, {"PBS": "50;-20", "PBW": "100"}))
+        self.assertAlmostEqual(song.value(1, 440.0), 600.0)
+        self.assertAlmostEqual(song.value(0, 440.0), 600.0)
+        self.assertAlmostEqual(song.value(1, 550.0), 620.0)
+
+    def test_start_without_width_does_not_hold_the_previous_pitch(self) -> None:
+        song = self.song((60, 0.0, 400.0, {}), (64, 400.0, 400.0, {"PBS": "0"}))
+        self.assertAlmostEqual(song.value(1, 500.0), 640.0)
+
+    def test_shapes(self) -> None:
+        def quarter(shape: str) -> float:
+            fields = {"PBS": "0;0", "PBW": "100,100", "PBY": "10,10", "PBM": f"{shape},"}
+            return self.song((60, 0.0, 400.0, fields)).value(0, 25.0) - 600.0
+
+        self.assertAlmostEqual(quarter("s"), 2.5)
+        self.assertAlmostEqual(quarter("r"), 10.0 * math.sin(math.pi / 8.0))
+        self.assertAlmostEqual(quarter("j"), 10.0 * (1.0 - math.cos(math.pi / 8.0)))
+        self.assertAlmostEqual(quarter(""), 5.0 * (1.0 - math.cos(math.pi / 4.0)))
+
+    def test_automatic_glide(self) -> None:
+        notes = ((60, 0.0, 400.0, {}), (64, 400.0, 400.0, {}))
+        self.assertAlmostEqual(self.song(*notes).value(1, 365.0), 620.0)
+        self.assertAlmostEqual(self.song(*notes).value(1, 325.0), 600.0)
+        self.assertAlmostEqual(self.song(*notes, auto=False).value(1, 350.0), 620.0)
+
+    def test_encoding(self) -> None:
+        flat = self.song((60, 0.0, 400.0, {}))
+        self.assertEqual(pitch.pitchbend_string(flat, 0, -100.0, 500.0, 44100, 120.0), "")
+        bent = self.song((60, 0.0, 400.0, {"PBS": "0;-0.1", "PBW": "50", "PBY": "0"}))
+        text = pitch.pitchbend_string(bent, 0, -100.0, 500.0, 44100, 120.0)
+        self.assertTrue(text.startswith("//"))
+        self.assertTrue(text.endswith("AA"))
 
 
 class BreathTest(unittest.TestCase):
     def test_breath_lyric_detection(self) -> None:
-        for lyric in ("x", "X", "息", "吸", "吐", "・", "breath", "?x", "a R吐", "e R息F4"):
+        for lyric in ("息", "吸", "吐", "・", "breath", "?breath", "a R吐", "e R息F4"):
             self.assertTrue(breath.is_breath_lyric(lyric), lyric)
         for lyric in ("R", "あ", "a", ""):
             self.assertFalse(breath.is_breath_lyric(lyric), lyric)
@@ -95,7 +156,10 @@ class BreathTest(unittest.TestCase):
         self.assertEqual(breath.breath_alias("a R吐"), "a R吐")
         self.assertEqual(breath.breath_alias("e R息F4"), "e R息")
         self.assertEqual(breath.breath_alias("?i R吐A3"), "i R吐")
-        self.assertIsNone(breath.breath_alias("x"))
+        self.assertIsNone(breath.breath_alias("・"))
+        for lyric in ("x", "X", "?x"):
+            self.assertTrue(breath.is_silence_lyric(lyric))
+            self.assertFalse(breath.is_breath_lyric(lyric))
         self.assertIsNone(breath.breath_alias("あ"))
 
     def test_breath_vowel(self) -> None:
@@ -199,6 +263,35 @@ class BreathTest(unittest.TestCase):
             self.assertTrue(str(segment.input).endswith("-synth.wav"))
 
 
+    def test_recorded_breath_skips_the_vowel(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            sample = work / "breath.wav"
+            with wave.open(str(sample), "wb") as handle:
+                handle.setnchannels(1)
+                handle.setsampwidth(2)
+                handle.setframerate(44100)
+                handle.writeframes(b"\x00\x00" * 44100)
+            entry = OtoEntry(
+                sample, "a R息", "a R息", offset=100.0, consonant=400.0, cutoff=-600.0, preutter=250.0, overlap=80.0
+            )
+            calls: list[list[str]] = []
+
+            def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+                calls.append(command)
+                Path(command[2]).write_bytes(b"")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with mock.patch.object(breath.subprocess, "run", run):
+                segment = breath.make_breath_segment(
+                    Path("lessampler"), work, "breath", entry, 44100, 0.0, 900.0, 60, 120.0, 30.0, 5,
+                    plan.DEFAULT_ENVELOPE,
+                )
+            self.assertEqual(segment.length_ms, 350.0)
+            self.assertEqual(calls[0][6], "350.000")
+            self.assertEqual(calls[0][9], "-350.000")
+
+
 class AutoBreathSlotTest(unittest.TestCase):
     @staticmethod
     def note(start: float, duration: float) -> PlacedNote:
@@ -223,6 +316,16 @@ class AutoBreathSlotTest(unittest.TestCase):
         notes = [self.note(0.0, 1000.0), self.note(1500.0, 1000.0)]
         events = [ust.TimedNote(0, {}, "x", 60, 1200.0, 200.0)]
         self.assertEqual(breath.auto_breath_slots(notes, events, expression.default_expression()["breath"]), [])
+
+    def test_breath_alias_follows_the_voice(self) -> None:
+        sung = ust.TimedNote(0, {"VBR": "0"}, "a あ", 64, 0.0, 1000.0)
+        written = ust.TimedNote(1, {"PBS": "-39;-70", "PBW": "33,75", "Intensity": "80"}, "a R吐", 71, 1000.0, 286.0)
+        exhale = breath.follow_voice(written, sung)
+        self.assertEqual(exhale.midi, 64)
+        self.assertEqual(exhale.fields["Intensity"], "80")
+        curve = pitch.SongPitch([sung, exhale])
+        for time_ms in (900.0, 960.0, 1000.0, 1100.0, 1280.0):
+            self.assertAlmostEqual(curve.value(1, time_ms), 640.0)
 
     def test_disabled_breath(self) -> None:
         notes = [self.note(0.0, 1000.0), self.note(1500.0, 1000.0)]

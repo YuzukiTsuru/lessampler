@@ -38,6 +38,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="glide into notes without a UST pitch curve (default: on)")
     parser.add_argument("--no-auto-portamento", dest="auto_portamento", action="store_false",
                         help="keep the legacy first-note pitch fallback")
+    parser.add_argument("--jobs", type=int, default=None,
+                        help="resampler processes to run at once (default: every CPU)")
     return parser
 
 

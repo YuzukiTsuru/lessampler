@@ -11,6 +11,9 @@ NOTE_OFFSETS = {name: index for index, name in enumerate(NOTE_NAMES)}
 NOTE_NAME = re.compile(r"([A-G]#?)(-?\d)")
 TICKS_PER_QUARTER = 480
 
+# Tick-derived times differ by a few ULPs even for adjacent notes.
+ADJACENT_MS = 1e-4
+
 Vibrato = tuple[float, float, float, float, float, float]
 
 
@@ -153,6 +156,13 @@ def pitch_points(note: dict[str, str]) -> list[tuple[float, float]]:
         position += width
         points.append((position, value))
     return points
+
+
+def pitch_shapes(note: dict[str, str], count: int) -> list[str]:
+    """Return the PBM shape of each curve segment: "" (S), "s", "r", or "j"."""
+    shapes = [part.strip().lower() for part in note.get("PBM", "").split(",")]
+    shapes = [shape if shape in ("s", "r", "j") else "" for shape in shapes[:count]]
+    return shapes + [""] * (count - len(shapes))
 
 
 def parse_vbr(note: dict[str, str]) -> Vibrato | None:

@@ -1,29 +1,34 @@
 """Render a UST: one resampler call per note, then one assembly call."""
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
 import wave
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 from .breath import (
+    BREATH_ENVELOPE,
     auto_breath_slots,
     breath_alias,
     breath_vowel,
     find_breath_entry,
+    follow_voice,
     is_breath_lyric,
+    is_silence_lyric,
     make_breath_segment,
     surrounding_lyric,
 )
-from .expression import auto_portamento_glide, load_expression
+from .expression import load_expression
 from .oto import OtoEntry, parse_oto, parse_prefix_map, probe_wav, select_entry
-from .pitch import pitchbend_string, previous_pitch_context
-from .placement import MIN_VOWEL_MS, PlacedNote, is_adjacent, note_timing, place_note, resolve_overlaps
+from .pitch import SongPitch, pitchbend_string
+from .placement import MIN_VOWEL_MS, NoteTiming, PlacedNote, is_adjacent, note_timing, place_note, resolve_overlaps
 from .plan import DEFAULT_ENVELOPE, PlanNote, format_plan
-from .ust import TimedNote, midi_to_name, parse_float, parse_ust, timed_notes
+from .ust import ADJACENT_MS, TimedNote, midi_to_name, parse_float, parse_ust, timed_notes
 
 Expression = dict[str, dict[str, object]]
 
@@ -46,6 +51,8 @@ class RenderOptions:
     auto_breath: bool | None = None
     auto_vibrato: bool | None = None
     auto_portamento: bool | None = None
+    # Resampler processes to run at once; None uses every CPU.
+    jobs: int | None = None
 
 
 @dataclass
@@ -81,13 +88,20 @@ def place_notes(
     breaths: list[TimedNote] = []
     unknown: list[TimedNote] = []
     rates: dict[Path, int] = {}
+    previous: TimedNote | None = None
     for note in timed_notes(notes, tempo):
-        if is_breath_lyric(note.lyric):
+        attached = previous is not None and note.start_ms - previous.end_ms <= ADJACENT_MS
+        if attached and breath_alias(note.lyric) is not None:
+            note = follow_voice(note, previous)
+        entry = select_entry(bank.entries, note.lyric, note.midi, bank.prefix_map)
+        # A breath alias of the voicebank ("a R吐") is an ordinary note: it
+        # crossfades out of the vowel before it. Other markers become breaths.
+        if is_breath_lyric(note.lyric) and (entry is None or breath_alias(note.lyric) is None):
             breaths.append(note)
             continue
-        entry = select_entry(bank.entries, note.lyric, note.midi, bank.prefix_map)
         if entry is None:
-            unknown.append(note)
+            if not is_silence_lyric(note.lyric):
+                unknown.append(note)
             continue
         if entry.wav not in rates:
             probed = probe_wav(entry.wav)
@@ -98,49 +112,13 @@ def place_notes(
         elif rate != bank.sample_rate:
             raise SystemExit(f"sample rate changed from {bank.sample_rate} to {rate}")
         placed.append(place_note(note, entry))
+        previous = note
     resolve_overlaps(placed)
     return placed, breaths, unknown
 
 
-def note_pitchbend(
-    note: PlacedNote,
-    previous: PlacedNote | None,
-    buffer_start_ms: float,
-    required_ms: float,
-    sample_rate: int,
-    tempo: float,
-    expression: Expression,
-) -> str:
-    fields = note.note.fields
-    previous_midi = previous.note.midi if previous is not None else None
-    hold = previous_pitch_context(
-        fields,
-        note.note.midi,
-        previous_midi,
-        previous.note.fields if previous is not None else None,
-        previous.duration_ms if previous is not None else 0.0,
-    )
-    portamento_ms = None
-    if previous is not None:
-        portamento_ms = auto_portamento_glide(
-            fields,
-            previous_midi,
-            note.note.midi,
-            note.start_ms - previous.end_ms,
-            note.duration_ms,
-            expression["portamento"],
-        )
-    return pitchbend_string(
-        fields,
-        required_ms,
-        sample_rate,
-        tempo,
-        buffer_start_ms,
-        hold,
-        note.duration_ms,
-        expression,
-        portamento_ms,
-    )
+def worker_count(options: RenderOptions) -> int:
+    return max(1, options.jobs if options.jobs is not None else os.cpu_count() or 1)
 
 
 def render_notes(
@@ -152,10 +130,12 @@ def render_notes(
     expression: Expression,
     work: Path,
 ) -> list[PlanNote]:
-    segments: list[PlanNote] = []
-    last_rendered: PlacedNote | None = None
+    pitch = SongPitch([note.note for note in placed], expression, [note.preutterance_ms for note in placed])
+    timings: list[NoteTiming] = []
+    commands: list[list[str]] = []
+    # Notes of one sample run in order, so only the first has to analyze it.
+    by_sample: dict[Path, list[int]] = {}
     for index, note in enumerate(placed):
-        previous = placed[index - 1] if index > 0 else None
         following = placed[index + 1] if index + 1 < len(placed) else None
         timing = note_timing(note, following, options.join == "smooth")
         if timing.fixed_ms < timing.fixed_requested_ms - 1e-6:
@@ -166,13 +146,14 @@ def render_notes(
             )
 
         fields = note.note.fields
-        buffer_start_ms = -(note.preutterance_ms + timing.skip_ms)
-        output = work / f"note-{index:04d}.wav"
-        result = run_tool(
+        buffer_start_ms = note.start_ms - note.preutterance_ms - timing.skip_ms
+        timings.append(timing)
+        by_sample.setdefault(note.entry.wav, []).append(index)
+        commands.append(
             [
                 str(options.lessampler),
                 str(note.entry.wav),
-                str(output),
+                str(work / f"note-{index:04d}.wav"),
                 midi_to_name(note.note.midi),
                 str(note.velocity),
                 fields.get("Flags", default_flags),
@@ -184,19 +165,29 @@ def render_notes(
                 # "Moduration" is UTAU's own spelling.
                 fields.get("Modulation", fields.get("Moduration", "0")),
                 f"!{tempo:g}",
-                note_pitchbend(note, previous, buffer_start_ms, timing.required_ms, sample_rate, tempo, expression),
+                pitchbend_string(pitch, index, buffer_start_ms, timing.required_ms, sample_rate, tempo),
             ]
         )
-        if result.returncode != 0 or not output.is_file():
-            print(f"[warn] note {index} failed: {failure(result)}", file=sys.stderr)
+
+    with ThreadPoolExecutor(worker_count(options)) as executor:
+        batches = executor.map(lambda indices: [(i, run_tool(commands[i])) for i in indices], by_sample.values())
+        results = dict(item for batch in batches for item in batch)
+
+    segments: list[PlanNote] = []
+    last_rendered: PlacedNote | None = None
+    for index, (note, timing) in enumerate(zip(placed, timings)):
+        output = Path(commands[index][2])
+        if results[index].returncode != 0 or not output.is_file():
+            print(f"[warn] note {index} failed: {failure(results[index])}", file=sys.stderr)
             continue
+        previous = placed[index - 1] if index > 0 else None
         segments.append(
             PlanNote(
                 output,
                 timing.position_ms,
                 timing.length_ms,
                 timing.skip_ms,
-                fields.get("Envelope", DEFAULT_ENVELOPE),
+                note.note.fields.get("Envelope", DEFAULT_ENVELOPE),
                 # A failed note leaves a hole, so nothing joins across it.
                 connected=last_rendered is not None and last_rendered is previous and is_adjacent(last_rendered, note),
             )
@@ -215,8 +206,14 @@ def render_breaths(
     breath_options: dict[str, object],
     work: Path,
 ) -> list[PlanNote]:
+    level = float(breath_options["level"])
     segments: list[PlanNote | None] = []
     for breath in breaths:
+        # Stop before the consonant of the next note, as automatic breaths do.
+        following_ms = min(
+            (note.start_ms - note.preutterance_ms for note in placed if note.start_ms >= breath.end_ms - ADJACENT_MS),
+            default=breath.end_ms,
+        )
         lyric = surrounding_lyric(notes, breath.index)
         vowel = breath_vowel(lyric) if lyric else None
         entry = find_breath_entry(bank.entries, vowel, breath.midi, bank.prefix_map, breath_alias(breath.lyric))
@@ -228,20 +225,27 @@ def render_breaths(
                 entry,
                 bank.sample_rate,
                 breath.start_ms,
-                breath.duration_ms,
+                min(breath.end_ms, following_ms) - breath.start_ms,
                 breath.midi,
                 tempo,
-                parse_float(breath.fields.get("Intensity", "100"), 100.0),
+                parse_float(breath.fields.get("Intensity", "100"), 100.0) * level,
                 breath.index,
-                breath.fields.get("Envelope", DEFAULT_ENVELOPE),
+                BREATH_ENVELOPE,
             )
         )
 
-    for slot in auto_breath_slots(placed, breaths, breath_options):
-        following = placed[slot.index].note
+    sung = [note for note in placed if not is_breath_lyric(note.note.lyric)]
+    # No automatic breath where the song already has one or asks for silence.
+    explicit = [
+        *breaths,
+        *(note.note for note in placed if is_breath_lyric(note.note.lyric)),
+        *(note for note in timed_notes(notes, tempo) if is_silence_lyric(note.lyric)),
+    ]
+    for slot in auto_breath_slots(sung, explicit, breath_options):
+        following = sung[slot.index].note
         vowel = breath_vowel(following.lyric)
         if vowel is None and slot.index > 0:
-            vowel = breath_vowel(placed[slot.index - 1].note.lyric)
+            vowel = breath_vowel(sung[slot.index - 1].note.lyric)
         segments.append(
             make_breath_segment(
                 options.lessampler,
@@ -253,9 +257,9 @@ def render_breaths(
                 slot.duration_ms,
                 following.midi,
                 tempo,
-                float(breath_options["level"]) * 100.0,
+                level * 100.0,
                 len(notes) + slot.index,
-                DEFAULT_ENVELOPE,
+                BREATH_ENVELOPE,
             )
         )
     return [segment for segment in segments if segment is not None]

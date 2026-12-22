@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from .oto import OtoEntry
-from .ust import TimedNote, optional_float, parse_float
+from .ust import ADJACENT_MS, TimedNote, optional_float, parse_float
 
 # Some oto entries have a fixed/consonant part longer than the short note
 # that uses them. Without a cap the wavtool segment ends inside the consonant
@@ -16,9 +16,6 @@ MIN_VOWEL_MS = 30.0
 # Shortest crossfade of a smooth join. Shorter overlaps would click or leave a
 # dip, so the outgoing note is held a little longer.
 MIN_JOIN_MS = 15.0
-
-# Tick-derived times differ by a few ULPs even for adjacent notes.
-ADJACENT_MS = 1e-4
 
 
 @dataclass

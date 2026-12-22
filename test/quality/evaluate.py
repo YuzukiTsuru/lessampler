@@ -37,10 +37,9 @@ DEFAULT_F0_MARGIN_MS = 30.0
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "test" / "utau-cli"))
 
-from lessampler_host.breath import is_breath_lyric  # noqa: E402
-from lessampler_host.expression import default_expression, effective_vbr  # noqa: E402
-from lessampler_host.pitch import pitch_value, vibrato_cents  # noqa: E402
-from lessampler_host.ust import TimedNote, parse_ust, pitch_points, timed_notes  # noqa: E402
+from lessampler_host.breath import breath_alias, is_breath_lyric  # noqa: E402
+from lessampler_host.pitch import SongPitch  # noqa: E402
+from lessampler_host.ust import TimedNote, parse_ust, timed_notes  # noqa: E402
 
 
 class EvaluationError(RuntimeError):
@@ -112,32 +111,33 @@ def level_metrics(samples: array) -> dict[str, float | None]:
     }
 
 
-def sung_notes(ust: Path) -> list[TimedNote]:
+def song_notes(ust: Path) -> list[TimedNote]:
+    """Every rendered note, including the breath aliases sung as notes."""
     tempo, _, notes = parse_ust(ust)
-    return [note for note in timed_notes(notes, tempo if tempo > 0.0 else 120.0) if not is_breath_lyric(note.lyric)]
+    return [
+        note
+        for note in timed_notes(notes, tempo if tempo > 0.0 else 120.0)
+        if not is_breath_lyric(note.lyric) or breath_alias(note.lyric) is not None
+    ]
+
+
+def sung_notes(ust: Path) -> list[TimedNote]:
+    return [note for note in song_notes(ust) if not is_breath_lyric(note.lyric)]
 
 
 def note_targets(ust: Path) -> list[dict[str, object]]:
+    notes = song_notes(ust)
+    pitch = SongPitch(notes)
     return [
-        {
-            "start": note.start_ms,
-            "end": note.end_ms,
-            "midi": note.midi,
-            "points": pitch_points(note.fields),
-            "vbr": effective_vbr(note.fields, note.duration_ms, default_expression()),
-        }
-        for note in sung_notes(ust)
+        {"start": note.start_ms, "end": note.end_ms, "pitch": pitch, "index": index}
+        for index, note in enumerate(notes)
+        if not is_breath_lyric(note.lyric)
     ]
 
 
 def target_hz(note: dict[str, object], t_ms: float) -> float:
-    points = note["points"]
-    fallback = points[0][1] if points else 0.0
-    time_ms = t_ms - float(note["start"])
-    duration_ms = float(note["end"]) - float(note["start"])
-    cents = pitch_value(points, time_ms, fallback) * 10.0
-    cents += vibrato_cents(note.get("vbr"), time_ms, duration_ms)  # type: ignore[arg-type]
-    return 440.0 * 2.0 ** ((int(note["midi"]) - 69) / 12.0) * 2.0 ** (cents / 1200.0)
+    tenths = note["pitch"].value(note["index"], t_ms)  # type: ignore[attr-defined]
+    return 440.0 * 2.0 ** ((tenths / 10.0 - 69.0) / 12.0)
 
 
 def dump_f0(lessampler: Path, wav: Path, output: Path) -> None:

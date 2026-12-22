@@ -8,7 +8,7 @@ import subprocess
 import sys
 import wave
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .oto import OtoEntry, closest_pitch_entry, probe_wav, select_entry, strip_pitch
@@ -17,7 +17,11 @@ from .plan import PlanNote
 from .ust import TimedNote, midi_to_name
 
 BREATH_ALIAS_TOKENS = ("R息", "R吐")
-BREATH_LYRIC_TOKENS = {"x", "breath", "息", "吸", "吐", "・"}
+BREATH_LYRIC_TOKENS = {"breath", "息", "吸", "吐", "・"}
+# UTAU songs cut the voice with a lyric that has no sample ("x.wav").
+SILENCE_LYRIC_TOKENS = {"x"}
+# A breath swells; the 5 ms attack of a note makes it start with a pop.
+BREATH_ENVELOPE = "0,30,50,0,100,100,0"
 
 _KANA_ROWS = (
     ("あいうえお", "aiueo"),
@@ -66,6 +70,21 @@ def is_breath_lyric(lyric: str) -> bool:
     return any(token.lower() in lower for token in BREATH_ALIAS_TOKENS)
 
 
+def is_silence_lyric(lyric: str) -> bool:
+    return lyric.strip().lstrip("?").lower() in SILENCE_LYRIC_TOKENS
+
+
+def follow_voice(breath: TimedNote, previous: TimedNote) -> TimedNote:
+    """Let a breath alias such as "a R吐" carry on the note it breathes out of.
+
+    Songs write breaths at any height. Taken literally, the end of the vowel
+    slides there and changes to the samples of another register.
+    """
+    fields = {key: value for key, value in breath.fields.items() if key not in ("PBS", "PBW", "PBY", "PBM")}
+    fields["VBR"] = "0"
+    return replace(breath, midi=previous.midi, fields=fields)
+
+
 def breath_alias(lyric: str) -> str | None:
     """Return an explicit alias such as "a R吐" from the lyric, if present."""
     text = lyric.strip().lstrip("?")
@@ -99,7 +118,7 @@ def surrounding_lyric(notes: list[dict[str, str]], index: int) -> str | None:
         position = index + direction
         while 0 <= position < len(notes):
             lyric = notes[position].get("Lyric", "").strip()
-            if lyric and lyric.upper() != "R" and not is_breath_lyric(lyric):
+            if lyric and lyric.upper() != "R" and not is_breath_lyric(lyric) and not is_silence_lyric(lyric):
                 return lyric
             position += direction
     return None
@@ -188,14 +207,20 @@ def make_breath_segment(
     if entry is not None:
         probed = probe_wav(entry.wav)
         if probed is not None and probed[0] == sample_rate:
-            available_ms = probed[1] * 1000.0 / sample_rate - entry.offset
+            # Breath aliases start inside a vowel and reach the breath at the
+            # preutterance. A free-standing breath must not sing that vowel.
+            wav_ms = probed[1] * 1000.0 / sample_rate
+            offset_ms = entry.offset + max(0.0, entry.preutter)
+            end_ms = entry.offset - entry.cutoff if entry.cutoff < 0.0 else wav_ms - entry.cutoff
+            available_ms = min(end_ms, wav_ms) - offset_ms
             if available_ms >= 20.0:
                 duration_ms = min(duration_ms, available_ms)
                 source = entry
 
     if source is not None:
         output = temporary / f"{name}.wav"
-        fixed = min(source.consonant, max(0.0, duration_ms - 10.0))
+        # Play the breath at its recorded speed; it is never stretched.
+        fixed = duration_ms
         required = (math.floor(max(duration_ms, fixed) / 50.0 + 0.5) + 1.0) * 50.0
         command = [
             str(lessampler),
@@ -204,10 +229,10 @@ def make_breath_segment(
             midi_to_name(midi),
             "100",
             "C0Y0G0",
-            f"{float(source['offset']):.3f}",
+            f"{offset_ms:.3f}",
             f"{required:.3f}",
             f"{fixed:.3f}",
-            f"{float(source['cutoff']):.3f}",
+            f"{-available_ms:.3f}",
             f"{volume_percent:.0f}",
             "0",
             f"!{tempo:g}",
