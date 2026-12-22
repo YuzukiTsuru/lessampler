@@ -10,6 +10,8 @@
 
 #include "Synthesis/Neural/NeuralModel.h"
 
+#include "Synthesis/Neural/NeuralFeatures.h"
+
 #include <array>
 #include <cstdint>
 #include <format>
@@ -251,6 +253,49 @@ namespace lessampler {
         const auto *data = outputs.front().GetTensorData<float>();
         const auto count = info.GetElementCount();
         return std::vector<float>(data, data + count);
+    }
+
+    std::vector<float> NeuralModel::SynthesizeSong(std::span<const float> mel, std::size_t frames,
+                                                   std::span<const float> f0, std::span<const float> uv) const {
+        constexpr double shortest_seconds = 8.0;
+        constexpr double longest_seconds = 20.0;
+        constexpr double context_seconds = 0.5;
+        constexpr double fade_seconds = 0.010;
+        const auto bins = static_cast<std::size_t>(impl_->spec.mel_bins);
+        const auto hop = static_cast<std::size_t>(impl_->spec.hop_size);
+        if (mel.size() < frames * bins || f0.size() < frames || uv.size() < frames) {
+            throw parameter_error("Neural vocoder input size mismatch");
+        }
+        const auto to_frames = [&](double seconds) {
+            return static_cast<std::size_t>(seconds * impl_->spec.sample_rate / impl_->spec.hop_size);
+        };
+        const auto cuts = QuietCuts(mel.first(frames * bins), bins, to_frames(shortest_seconds), to_frames(longest_seconds));
+        if (cuts.size() <= 2) {
+            return Synthesize(mel, frames, f0, uv);
+        }
+
+        const auto fade = static_cast<std::size_t>(fade_seconds * impl_->spec.sample_rate);
+        const auto context = to_frames(context_seconds);
+        std::vector<float> song(frames * hop, 0.0f);
+        for (std::size_t i = 0; i + 1 < cuts.size(); ++i) {
+            const auto first = cuts[i] - std::min(cuts[i], context);
+            const auto last = std::min(frames, cuts[i + 1] + context);
+            const auto piece = Synthesize(mel.subspan(first * bins, (last - first) * bins), last - first,
+                                          f0.subspan(first, last - first), uv.subspan(first, last - first));
+            // Fade in over the samples after a cut, and out over the same ones.
+            const auto begin = cuts[i] * hop;
+            const auto end = i + 2 < cuts.size() ? cuts[i + 1] * hop + fade : frames * hop;
+            for (std::size_t j = begin; j < std::min(end, first * hop + piece.size()); ++j) {
+                float gain = 1.0f;
+                if (i > 0 && j < begin + fade) {
+                    gain = static_cast<float>(j - begin) / static_cast<float>(fade);
+                } else if (i + 2 < cuts.size() && j >= end - fade) {
+                    gain = static_cast<float>(end - j) / static_cast<float>(fade);
+                }
+                song[j] += gain * piece[j - first * hop];
+            }
+        }
+        return song;
     }
 
     std::shared_ptr<NeuralModel> LoadNeuralModel(const std::filesystem::path &path, int threads,

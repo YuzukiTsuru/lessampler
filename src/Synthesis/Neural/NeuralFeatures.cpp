@@ -13,7 +13,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <numbers>
+#include <numeric>
 
 #include "Synthesis/Neural/MelSpectrogram.h"
 
@@ -101,6 +103,40 @@ namespace lessampler {
                 previous = i;
             }
         }
+    }
+
+    std::vector<std::size_t> QuietCuts(std::span<const float> mel, std::size_t bins,
+                                       std::size_t shortest, std::size_t longest) {
+        const std::size_t frames = bins > 0 ? mel.size() / bins : 0;
+        std::vector<double> loudness(frames);
+        for (std::size_t i = 0; i < frames; ++i) {
+            const auto row = mel.subspan(i * bins, bins);
+            loudness[i] = std::accumulate(row.begin(), row.end(), 0.0) / static_cast<double>(bins);
+        }
+
+        shortest = std::max<std::size_t>(shortest, 1);
+        longest = std::max(longest, shortest);
+        std::vector<std::size_t> cuts{0};
+        while (frames - cuts.back() > longest) {
+            // The loudest frame around a cut counts: a dip between two pulses
+            // is not a pause.
+            constexpr std::size_t reach = 3;
+            std::size_t best = cuts.back() + longest;
+            double quietest = std::numeric_limits<double>::infinity();
+            for (std::size_t i = cuts.back() + shortest; i <= cuts.back() + longest; ++i) {
+                const auto first = i - std::min(i, reach);
+                const auto last = std::min(frames, i + reach + 1);
+                const double loudest = *std::max_element(loudness.begin() + static_cast<std::ptrdiff_t>(first),
+                                                         loudness.begin() + static_cast<std::ptrdiff_t>(last));
+                if (loudest < quietest) {
+                    quietest = loudest;
+                    best = i;
+                }
+            }
+            cuts.push_back(best);
+        }
+        cuts.push_back(frames);
+        return cuts;
     }
 
     void BuildMelF0Track(const F0Track &track, std::size_t frames, std::vector<float> &f0,

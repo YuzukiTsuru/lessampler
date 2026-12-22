@@ -143,6 +143,16 @@ int main() {
         CHECK_NEAR(f0[i], 200.0 + static_cast<double>(i) * 512.0 * 1000.0 / 44100.0 / 5.0, 1e-3);
     }
 
+    // Songs are cut in their pauses, not in a one-frame dip.
+    std::vector<float> loud(100 * 2, 0.0f);
+    loud[2 * 35] = loud[2 * 35 + 1] = -9.0f;
+    std::fill(loud.begin() + 2 * 40, loud.begin() + 2 * 50, -5.0f);
+    const auto cuts = QuietCuts(loud, 2, 20, 60);
+    CHECK(cuts.size() == 3);
+    CHECK(cuts.front() == 0 && cuts.back() == 100);
+    CHECK(cuts[1] >= 43 && cuts[1] <= 47);
+    CHECK(QuietCuts(loud, 2, 20, 100).size() == 2);
+
     CHECK_NEAR(MelSilenceThreshold(pc_spec), -9.2, 1e-5);
     CHECK_NEAR(MelSilenceThreshold(log_spec), -9.2 / std::numbers::ln10, 1e-5);
 

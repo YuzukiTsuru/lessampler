@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <memory>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -26,6 +28,53 @@
 #include "Synthesis/Neural/NeuralModel.h"
 
 namespace lessampler {
+
+    namespace {
+
+        /*
+         * The F0 of a whole song. Estimators need memory for every frame at
+         * once, so estimate between the cuts, with a second of context.
+         */
+        F0Track estimate_song(F0Estimator &estimator, std::span<const double> wave, std::span<const std::size_t> cuts,
+                              const NeuralVocoderSpec &spec, const Config &configure) {
+            if (cuts.size() <= 2) {
+                return estimator.Estimate(wave, spec.sample_rate, configure);
+            }
+            const auto context = static_cast<std::size_t>(spec.sample_rate);
+            const auto hop = static_cast<std::size_t>(spec.hop_size);
+            F0Track song;
+            for (std::size_t i = 0; i + 1 < cuts.size(); ++i) {
+                const bool final_piece = i + 2 == cuts.size();
+                const auto cut = cuts[i] * hop;
+                const auto next = final_piece ? wave.size() : std::min(wave.size(), cuts[i + 1] * hop);
+                // Start on a frame of the song, so the pieces share its grid.
+                std::size_t first_frame = 0;
+                std::size_t first = 0;
+                double frame_samples = 0.0;
+                if (i > 0) {
+                    frame_samples = song.frame_period * 0.001 * spec.sample_rate;
+                    first_frame = static_cast<std::size_t>(static_cast<double>(cut - std::min(cut, context)) / frame_samples);
+                    first = static_cast<std::size_t>(std::lround(static_cast<double>(first_frame) * frame_samples));
+                }
+                const auto last = std::min(wave.size(), next + context);
+                const auto piece = estimator.Estimate(wave.subspan(first, last - first), spec.sample_rate, configure);
+                if (piece.f0.empty() || piece.frame_period <= 0.0) {
+                    throw parameter_error("The F0 estimator returned no frames");
+                }
+                if (i == 0) {
+                    song.frame_period = piece.frame_period;
+                    frame_samples = song.frame_period * 0.001 * spec.sample_rate;
+                }
+                const auto end_frame = final_piece ? first_frame + piece.f0.size()
+                                                   : static_cast<std::size_t>(static_cast<double>(next) / frame_samples);
+                for (auto frame = song.f0.size(); frame < end_frame; ++frame) {
+                    song.f0.push_back(piece.f0[std::min(frame - first_frame, piece.f0.size() - 1)]);
+                }
+            }
+            return song;
+        }
+
+    }// namespace
 
     AudioBuffer PolishWithNeural(std::span<const double> samples, int sample_rate,
                                  const Config &configure) {
@@ -57,7 +106,13 @@ namespace lessampler {
         }
 
         auto f0_estimator = CreateF0Estimator(resolved.f0_estimator, resolved);
-        const auto track = f0_estimator->Estimate(wave, spec.sample_rate, resolved);
+        constexpr double shortest_seconds = 8.0;
+        constexpr double longest_seconds = 20.0;
+        const double frames_per_second = static_cast<double>(spec.sample_rate) / spec.hop_size;
+        const auto cuts = QuietCuts(mel, static_cast<std::size_t>(spec.mel_bins),
+                                    static_cast<std::size_t>(shortest_seconds * frames_per_second),
+                                    static_cast<std::size_t>(longest_seconds * frames_per_second));
+        const auto track = estimate_song(*f0_estimator, wave, cuts, spec, resolved);
         std::vector<float> f0;
         std::vector<float> uv;
         BuildMelF0Track(track, frames, f0, uv, spec);
@@ -69,7 +124,7 @@ namespace lessampler {
         }
 
         LOG_INFO << "Neural polish: " + std::to_string(frames) + " frames";
-        const auto neural = model->Synthesize(mel, frames, f0, uv);
+        const auto neural = model->SynthesizeSong(mel, frames, f0, uv);
         if (neural.empty()) {
             throw parameter_error("The neural vocoder returned an empty waveform");
         }

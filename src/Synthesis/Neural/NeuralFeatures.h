@@ -48,6 +48,14 @@ namespace lessampler {
      */
     void FillUnvoicedF0(std::vector<float> &f0, std::span<const float> uv, std::size_t frames);
 
+    /*
+     * Split a time-major log-mel into pieces of shortest to longest frames,
+     * each ending at the quietest moment in reach. Returns the borders, from 0
+     * to the number of frames; only the last piece may be shorter.
+     */
+    [[nodiscard]] std::vector<std::size_t> QuietCuts(std::span<const float> mel, std::size_t bins,
+                                                     std::size_t shortest, std::size_t longest);
+
 }// namespace lessampler
 
 #endif//LESSAMPLER_SYNTHESIS_NEURAL_NEURALFEATURES_H

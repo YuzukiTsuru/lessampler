@@ -41,6 +41,15 @@ namespace lessampler {
                                                     std::span<const float> f0,
                                                     std::span<const float> uv) const;
 
+        /*
+         * Synthesize() for songs of any length. Memory grows with the frames
+         * of one pass, so render pieces that meet at quiet moments, with some
+         * context around each, and crossfade them.
+         */
+        [[nodiscard]] std::vector<float> SynthesizeSong(std::span<const float> mel, std::size_t frames,
+                                                        std::span<const float> f0,
+                                                        std::span<const float> uv) const;
+
         [[nodiscard]] static std::shared_ptr<NeuralModel> Load(const std::filesystem::path &path, int threads,
                                                                const NeuralVocoderSpec &spec);
 

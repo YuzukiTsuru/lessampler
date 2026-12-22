@@ -286,7 +286,7 @@ namespace lessampler {
 
         LOG_INFO << "Feature assembly: " + std::to_string(frames) + " frames, " +
                             std::to_string(segments.size()) + " segments";
-        const auto neural = model->Synthesize(global_mel, frames, global_f0, global_uv);
+        const auto neural = model->SynthesizeSong(global_mel, frames, global_f0, global_uv);
         if (neural.empty()) {
             throw parameter_error("The neural vocoder returned an empty waveform");
         }
