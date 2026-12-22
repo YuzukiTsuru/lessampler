@@ -287,9 +287,9 @@ class BreathTest(unittest.TestCase):
                     Path("lessampler"), work, "breath", entry, 44100, 0.0, 900.0, 60, 120.0, 30.0, 5,
                     plan.DEFAULT_ENVELOPE,
                 )
-            self.assertEqual(segment.length_ms, 350.0)
-            self.assertEqual(calls[0][6], "350.000")
-            self.assertEqual(calls[0][9], "-350.000")
+            self.assertEqual(segment.length_ms, 270.0)
+            self.assertEqual(calls[0][6], "410.000")
+            self.assertEqual(calls[0][9], "-290.000")
 
 
 class AutoBreathSlotTest(unittest.TestCase):

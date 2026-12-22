@@ -12,6 +12,8 @@ from .ust import ADJACENT_MS, TimedNote, optional_float, parse_float
 # that uses them. Without a cap the wavtool segment ends inside the consonant
 # and the vowel never sounds. Keep at least this much vowel in the segment.
 MIN_VOWEL_MS = 30.0
+# Aliases that end the voice: breaths and releases into silence.
+VOICE_END_TOKENS = ("R息", "R吐", " R")
 
 # Shortest crossfade of a smooth join. Shorter overlaps would click or leave a
 # dip, so the outgoing note is held a little longer.
@@ -132,8 +134,13 @@ def note_timing(note: PlacedNote, following: PlacedNote | None, smooth: bool = F
     pulled = max(0.0, min(round(note.preutterance_ms / rate - entry.preutter, 3), max(0.0, entry.offset)))
     skip = max(0.0, (entry.preutter + pulled) * rate - note.preutterance_ms)
     fixed_requested = entry.consonant + pulled
-    fixed = min(fixed_requested, max(0.0, length + skip - MIN_VOWEL_MS))
-    required = (math.floor(max(length + skip, fixed * rate) / 50.0 + 0.5) + 1.0) * 50.0
+    if entry.base.endswith(VOICE_END_TOKENS):
+        # The voice dies away here on purpose; there is no vowel to keep.
+        required = (math.floor((length + skip) / 50.0 + 0.5) + 1.0) * 50.0
+        fixed = min(fixed_requested, (required - 1.0) / rate)
+    else:
+        fixed = min(fixed_requested, max(0.0, length + skip - MIN_VOWEL_MS))
+        required = (math.floor(max(length + skip, fixed * rate) / 50.0 + 0.5) + 1.0) * 50.0
     return NoteTiming(
         position_ms=note.start_ms - note.preutterance_ms,
         length_ms=length,

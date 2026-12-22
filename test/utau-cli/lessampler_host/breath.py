@@ -21,7 +21,11 @@ BREATH_LYRIC_TOKENS = {"breath", "息", "吸", "吐", "・"}
 # UTAU songs cut the voice with a lyric that has no sample ("x.wav").
 SILENCE_LYRIC_TOKENS = {"x"}
 # A breath swells; the 5 ms attack of a note makes it start with a pop.
-BREATH_ENVELOPE = "0,30,50,0,100,100,0"
+# The voice of the vowel rings on for a while after the preutterance.
+VOICE_TAIL_MS = 60.0
+# The resampler needs something left to stretch after the fixed part.
+STRETCH_MARGIN_MS = 20.0
+BREATH_ENVELOPE = "0,60,45,0,100,100,0"
 
 _KANA_ROWS = (
     ("あいうえお", "aiueo"),
@@ -210,11 +214,11 @@ def make_breath_segment(
             # Breath aliases start inside a vowel and reach the breath at the
             # preutterance. A free-standing breath must not sing that vowel.
             wav_ms = probed[1] * 1000.0 / sample_rate
-            offset_ms = entry.offset + max(0.0, entry.preutter)
+            offset_ms = entry.offset + max(0.0, entry.preutter) + VOICE_TAIL_MS
             end_ms = entry.offset - entry.cutoff if entry.cutoff < 0.0 else wav_ms - entry.cutoff
             available_ms = min(end_ms, wav_ms) - offset_ms
-            if available_ms >= 20.0:
-                duration_ms = min(duration_ms, available_ms)
+            if available_ms >= 2.0 * STRETCH_MARGIN_MS:
+                duration_ms = min(duration_ms, available_ms - STRETCH_MARGIN_MS)
                 source = entry
 
     if source is not None:

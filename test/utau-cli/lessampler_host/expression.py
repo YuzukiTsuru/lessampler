@@ -19,7 +19,7 @@ def default_expression() -> dict[str, dict[str, object]]:
             "enabled": True,
             "min_gap_ms": 180.0,
             "max_ms": 600.0,
-            "level": 0.30,
+            "level": 0.15,
         },
         "vibrato": {
             "enabled": True,

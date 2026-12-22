@@ -79,20 +79,20 @@ The host recognizes explicit breath notes by lyric: `息`, `吸`, `吐`, `・`, 
 
 An alias lyric that exists in the voicebank is sung as an ordinary note, crossfading out of the vowel before it. It keeps the pitch and voicebank register of that vowel, whatever its own note number and pitch curve say. Otherwise the host plays the breath part of a sample alone, without its vowel lead-in, at `level`: it looks at the nearest sung lyric and tries `<vowel> R息`, then `<vowel> R吐`, then a generic `R息`/`R吐`/`・`/`breath` entry. If no sample is usable at the render sample rate, it writes deterministic filtered noise as a fallback. The fallback is a placeholder, not a recorded breath.
 
-Automatic insertion runs after preutterance handling, so it never changes the ACPT values of sung notes. A gap gets one breath when:
+A song that contains breath notes of its own gets no automatic ones, unless `--auto-breath` asks for them. Automatic insertion runs after preutterance handling, so it never changes the ACPT values of sung notes. A gap gets one breath when:
 
 - the gap between rendered notes is at least `min_gap_ms` (default 180 ms);
 - no explicit breath already occupies the gap;
 - the next note is a sung note.
 
-The breath length is the smallest of 60% of the gap, `max_ms`, and the room before the next note's plan position; a short sample can shorten it further. It is placed 20 ms before the next note's plan position. Automatic breath volume is `level` (default 0.30) of the normal note level, and its flags are fixed to `C0Y0G0` so a voicebank default style does not color it.
+The breath length is the smallest of 60% of the gap, `max_ms`, and the room before the next note's plan position; a short sample can shorten it further. It is placed 20 ms before the next note's plan position. Automatic breath volume is `level` (default 0.15) of the normal note level, and its flags are fixed to `C0Y0G0` so a voicebank default style does not color it.
 
 ```toml
 [breath]
 enabled = true
 min_gap_ms = 180
 max_ms = 600
-level = 0.30
+level = 0.15
 
 [vibrato]
 enabled = true

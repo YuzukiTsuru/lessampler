@@ -241,7 +241,10 @@ def render_breaths(
         *(note.note for note in placed if is_breath_lyric(note.note.lyric)),
         *(note for note in timed_notes(notes, tempo) if is_silence_lyric(note.lyric)),
     ]
-    for slot in auto_breath_slots(sung, explicit, breath_options):
+    # A song with breath notes of its own has them where its author wants them.
+    written = any(is_breath_lyric(note.lyric) for note in explicit)
+    slots = [] if written and options.auto_breath is not True else auto_breath_slots(sung, explicit, breath_options)
+    for slot in slots:
         following = sung[slot.index].note
         vowel = breath_vowel(following.lyric)
         if vowel is None and slot.index > 0:
