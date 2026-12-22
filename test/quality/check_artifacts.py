@@ -34,7 +34,7 @@ from lessampler_host.oto import parse_oto, parse_prefix_map  # noqa: E402
 from lessampler_host.pitch import SongPitch  # noqa: E402
 from lessampler_host.placement import note_timing  # noqa: E402
 from lessampler_host.render import Voicebank, place_notes  # noqa: E402
-from lessampler_host.ust import parse_ust  # noqa: E402
+from lessampler_host.ust import parse_ust, timed_notes  # noqa: E402
 
 HOP_S = 0.005
 WINDOW_S = 0.030
@@ -49,6 +49,8 @@ FLOOR_DB = -90.0
 AUDIBLE_DB = -27.0  # below the vowels
 EXTRA_DB = (9.0, 10.0)
 MISSING_DB = 12.0
+NASAL_DB = 6.0  # a closed mouth is quieter than a vowel
+SOFT_DB = -14.0  # loudest breath in a rest, below the vowels
 LEVEL_DB = 6.0
 MINIMUM_MS = 20.0
 
@@ -150,6 +152,8 @@ class Reference:
         power = np.full((frames, TRACKS), 10.0 ** (FLOOR_DB / 10.0))
         self.voice = np.zeros(frames)
         self.owner = np.full(frames, -1)
+        # Loudness next to the vowel of the same note, consonants included.
+        self.beside_vowel = np.zeros(len(self.owner))
         strongest = np.zeros(frames)
         time = np.arange(frames) * HOP_S * 1000.0
         samples: dict[Path, Features] = {}
@@ -176,8 +180,7 @@ class Reference:
                 timing.fixed_ms + (buffer - fixed_out) * min(1.0, max(0.0, stretch)),
             ) + timing.offset_ms
 
-            # The head of a VCV sample is the previous vowel, the rest the own
-            # one. A breath belongs to the vowel before it.
+            # The head of a VCV sample is the previous vowel, the rest the own one.
             def span(begin_ms: float, end_ms: float) -> np.ndarray:
                 begin = int(begin_ms / HOP_S / 1000.0)
                 return raw.bands[begin : max(int(end_ms / HOP_S / 1000.0), begin + 4), LOUDNESS]
@@ -185,7 +188,10 @@ class Reference:
             start = timing.offset_ms + timing.fixed_requested_ms
             own = vowel_level(span(entry.offset + entry.preutter + 30.0, max(start + 60.0, min(stop, start + 200.0))))
             head = vowel_level(span(timing.offset_ms, timing.offset_ms + 0.4 * timing.fixed_requested_ms))
-            if breath_alias(note.note.lyric) is not None:
+            if entry.base.endswith("ん"):
+                own += NASAL_DB
+            # Breaths and endings ("o R") belong to the vowel before them.
+            if breath_alias(note.note.lyric) is not None or entry.base.endswith(" R"):
                 own = head
             elif entry.alias.split()[0] not in tuple("aiueonN") or head < own - 25.0:
                 head = own
@@ -206,7 +212,25 @@ class Reference:
             strongest[inside] = np.maximum(strongest[inside], level[:, 0])
             self.voice[inside] = np.where(better, at(raw.voice, source), self.voice[inside])
             self.owner[inside] = np.where(better, index, self.owner[inside])
+            beside_vowel = at(raw.bands, source)[:, LOUDNESS] - own + 20.0 * np.log10(envelope)
+            self.beside_vowel[inside] = np.where(better, beside_vowel, self.beside_vowel[inside])
         self.bands = 10.0 * np.log10(power)
+
+    def clean_glide(self, rate: int, count: int) -> np.ndarray:
+        """Periodicity of a steady synthetic voice on the pitch curve of the song."""
+        step = 64
+        times = np.arange(0, count, step) * 1000.0 / rate
+        semitones = np.empty(len(times))
+        owner = 0
+        for position, time in enumerate(times):
+            frame = min(len(self.owner) - 1, int(time / HOP_S / 1000.0))
+            owner = int(self.owner[frame]) if self.owner[frame] >= 0 else owner
+            semitones[position] = self.pitch.value(owner, float(time)) / 10.0
+        hertz = np.interp(np.arange(count), np.arange(0, count, step), 440.0 * 2.0 ** ((semitones - 69.0) / 12.0))
+        phase = 2.0 * np.pi * np.cumsum(hertz) / rate
+        # Bright vowels repeat least well in a glide, so all harmonics are equal.
+        voice = analyze(sum(0.03 * np.sin(k * phase) for k in range(1, 15)), rate).voice
+        return np.pad(voice, (0, max(0, len(self.owner) - len(voice))), mode="edge")[: len(self.owner)]
 
 
 def check(render: Path, ust: Path, voicebank: Path) -> tuple[list[dict[str, object]], dict[str, float]]:
@@ -237,10 +261,17 @@ def check(render: Path, ust: Path, voicebank: Path) -> tuple[list[dict[str, obje
                 "lyric": reference.placed[owner].note.lyric if owner >= 0 else "-",
             })
 
+    # A fast glide repeats less well even in a clean voice.
+    glide = reference.clean_glide(rate, len(data))
     audible = level[:, 0] > AUDIBLE_DB
     hiss_audible = level[:, 1] > AUDIBLE_DB
     over = level - np.stack([spread(expected[:, band], True) for band in range(TRACKS)], axis=1)
     under = np.stack([spread(expected[:, band], False) for band in range(TRACKS)], axis=1) - level
+    # A soft breath in a rest is no fault, even if the song does not write it.
+    rest = spread(expected[:, LOUDNESS], True) < -40.0
+    soft = rest & (actual.voice < 0.5) & (level[:, LOUDNESS] < SOFT_DB)
+    audible &= ~soft
+    hiss_audible &= ~soft
     report("extra", audible & (over[:, 0] > EXTRA_DB[0]), over[:, 0], "dB")
     report("extra", hiss_audible & (over[:, 1] > EXTRA_DB[1]), over[:, 1], "dB hiss")
     report("missing", (spread(expected[:, 0], False) > -12.0) & (under[:, 0] > MISSING_DB), under[:, 0], "dB")
@@ -256,7 +287,7 @@ def check(render: Path, ust: Path, voicebank: Path) -> tuple[list[dict[str, obje
     heard = level[:, 0] > AUDIBLE_DB - 3.0
     more_voice = actual.voice - spread(reference.voice, True)
     report("buzz", heard & (actual.voice > 0.55) & (more_voice > 0.25), more_voice, "periodicity")
-    less_voice = spread(reference.voice, False) - actual.voice
+    less_voice = np.minimum(spread(reference.voice, False), spread(glide, False)) - actual.voice
     report("rough", audible & (less_voice > 0.35) & (level[:, 0] > -15.0), less_voice, "periodicity")
 
     # The waveform should repeat at the pitch the song asks for.
@@ -278,7 +309,7 @@ def check(render: Path, ust: Path, voicebank: Path) -> tuple[list[dict[str, obje
     # Vowel level per note against its neighbours.
     levels: list[tuple[int, float, int, int]] = []
     for index, note in enumerate(reference.placed):
-        mask = (reference.owner == index) & (expected[:, LOUDNESS] > -6.0) & (reference.voice > 0.7)
+        mask = (reference.owner == index) & (expected[:, LOUDNESS] > -6.0 - NASAL_DB) & (reference.voice > 0.7)
         begin = int(note.start_ms / 1000.0 / HOP_S)
         mask[:begin] = False
         where = np.flatnonzero(mask)
@@ -286,12 +317,18 @@ def check(render: Path, ust: Path, voicebank: Path) -> tuple[list[dict[str, obje
             levels.append((index, float(np.median(level[where, LOUDNESS])), int(where[0]), int(where[-1])))
     for position, (index, value, begin, end) in enumerate(levels):
         around = [levels[i][1] for i in range(max(0, position - 3), min(len(levels), position + 4)) if i != position]
-        if around and abs(value - float(np.median(around))) > LEVEL_DB:
+        if not around:
+            continue
+        usual = float(np.median(around))
+        # Short notes hold little more than the onset of their vowel, and a
+        # nasal is quiet; the recording tells how much of that is natural.
+        natural = usual + min(0.0, float(np.median(reference.beside_vowel[begin : end + 1])))
+        if value > usual + LEVEL_DB or value < natural - LEVEL_DB:
             faults.append({
                 "kind": "level",
                 "start_s": round(float(begin * HOP_S), 3),
                 "end_s": round(float(end * HOP_S), 3),
-                "amount": round(value - float(np.median(around)), 1),
+                "amount": round(value - usual, 1),
                 "unit": "dB",
                 "lyric": reference.placed[index].note.lyric,
             })
@@ -312,12 +349,21 @@ def main() -> int:
     parser.add_argument("--ust", type=Path, required=True)
     parser.add_argument("--voicebank", type=Path, required=True)
     parser.add_argument("--json", type=Path, help="write the full report")
+    parser.add_argument("--sidecar", action="store_true", help="write <render>.check.json for review/server.py")
     parser.add_argument("renders", type=Path, nargs="+")
     options = parser.parse_args()
+    tempo, _, fields = parse_ust(options.ust)
+    notes = [
+        {"lyric": note.lyric, "start_s": round(note.start_ms / 1000.0, 3), "end_s": round(note.end_ms / 1000.0, 3)}
+        for note in timed_notes(fields, tempo)
+    ]
     report = {}
     for render in options.renders:
         faults, summary = check(render, options.ust, options.voicebank)
         report[str(render)] = {"summary": summary, "faults": faults}
+        if options.sidecar:
+            sidecar = {"notes": notes, "faults": faults}
+            render.with_suffix(".check.json").write_text(json.dumps(sidecar, ensure_ascii=False), encoding="utf-8")
         print(f"{render}: {summary}")
         for fault in faults:
             print("  {start_s:7.3f}-{end_s:.3f}s  {kind:8} {amount:6} {unit}  [{lyric}]".format(**fault))
