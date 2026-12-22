@@ -17,7 +17,7 @@
 
 #include "Audio/Dsp/Declick.h"
 #include "Audio/Dsp/GrowlShaper.h"
-#include "Audio/PeakNormalizer.h"
+#include "Audio/NoteLeveler.h"
 #include "Core/Error.h"
 #include "Core/Log.h"
 #include "Pitch/F0EstimatorFactory.h"
@@ -150,7 +150,7 @@ namespace lessampler {
         auto result = backend.Synthesize(SynthesisRequest{*analysis, render_params});
         GrowlShaper::Apply(result.samples, result.sample_rate, render_params.style);
         Declick::Apply(result.samples, result.sample_rate);
-        NormalizePeak(result.samples, render_params.volume);
+        LevelNote(result.samples, result.sample_rate, render_params.base_length, render_params.volume);
         return result;
     }
 

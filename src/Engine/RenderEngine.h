@@ -60,7 +60,7 @@ namespace lessampler {
      *
      *   sample source -> effective config -> backend.Prepare (disk cache aware)
      *                 -> in-memory analysis LRU
-     *                 -> backend.Synthesize -> NormalizePeak
+     *                 -> backend.Synthesize -> LevelNote
      *
      * One engine can render many notes in a session and reuse note-independent
      * analyses without touching disk again.

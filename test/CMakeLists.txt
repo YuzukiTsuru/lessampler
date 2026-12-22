@@ -82,6 +82,10 @@ add_executable(F0RepairTest unit/F0RepairTest.cpp)
 target_link_libraries(F0RepairTest PRIVATE PitchApi)
 lessampler_add_test(F0RepairTest unit)
 
+add_executable(NoteLevelerTest unit/NoteLevelerTest.cpp)
+target_link_libraries(NoteLevelerTest PRIVATE Synthesis)
+lessampler_add_test(NoteLevelerTest unit)
+
 add_executable(PeakNormalizerTest unit/PeakNormalizerTest.cpp)
 target_link_libraries(PeakNormalizerTest PRIVATE Synthesis)
 lessampler_add_test(PeakNormalizerTest unit)

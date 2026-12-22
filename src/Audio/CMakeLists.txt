@@ -21,6 +21,8 @@ add_library(Audio
         Dsp/Saturator.h
         Level.cpp
         Level.h
+        NoteLeveler.cpp
+        NoteLeveler.h
         PeakNormalizer.cpp
         PeakNormalizer.h
         Resample.cpp
