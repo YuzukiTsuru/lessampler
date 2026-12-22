@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_MATRIX_H
-#define LESSAMPLER_MATRIX_H
+#ifndef LESSAMPLER_CORE_MATRIX_H
+#define LESSAMPLER_CORE_MATRIX_H
 
 #include <cstddef>
 #include <span>
@@ -114,4 +114,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_MATRIX_H
+#endif//LESSAMPLER_CORE_MATRIX_H

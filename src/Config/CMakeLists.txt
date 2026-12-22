@@ -3,17 +3,22 @@ add_library(Config
         Config.h
         ConfigLoader.cpp
         ConfigLoader.h
-        ConfigParser.cpp
-        ConfigParser.h
+        ConfigReader.cpp
+        ConfigReader.h
         ConfigResolver.cpp
         ConfigResolver.h
+        ConfigWriter.cpp
+        ConfigWriter.h
         F0EstimatorKind.h
+        LegacyIni.cpp
+        LegacyIni.h
+        NeuralFrontendKind.h
         NeuralVocoderPresetKind.h
         NeuralVocoderSpec.cpp
         NeuralVocoderSpec.h
+        VocoderKind.h
         VoicebankConfig.cpp
         VoicebankConfig.h
-        VocoderKind.h
 )
 target_link_libraries(Config PUBLIC
         Core

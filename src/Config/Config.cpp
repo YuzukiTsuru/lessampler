@@ -8,7 +8,7 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "Config.h"
+#include "Config/Config.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -22,9 +22,9 @@ namespace lessampler {
 
     namespace {
 
-        // Bump when an estimator implementation changes its output without a
-        // config field changing, so persisted analyses are invalidated.
-        constexpr std::string_view f0_estimator_version = "f0-v1";
+        // Bump when the source cleanup or an estimator changes its output
+        // without a config field changing, so persisted analyses are rebuilt.
+        constexpr std::string_view f0_estimator_version = "f0-v5";
 
         std::uint64_t fnv1a(std::string_view data) {
             std::uint64_t hash = 1469598103934665603ULL;
@@ -79,7 +79,7 @@ namespace lessampler {
         const std::string data = std::format(
                 "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
                 audio_model_frame_period,
-                fft_size,
+                custom_fft_size ? fft_size : 0,
                 model_amp,
                 f0_speed,
                 f0_dio_floor,

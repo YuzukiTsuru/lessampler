@@ -1,0 +1,59 @@
+/*
+ * Copyright (c) 2022. YuzukiTsuru <GloomyGhost@GloomyGhost.com>.
+ * lessampler is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License v3.0 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ * You should have received a copy of the GNU Lesser General Public License v3.0
+ * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "Synthesis/VocoderBackend.h"
+
+#include <utility>
+
+#include "Core/Error.h"
+#include "Synthesis/World/WorldBackend.h"
+
+#if defined(LESSAMPLER_ENABLE_LLSM)
+#include "Synthesis/Llsm/LlsmBackend.h"
+#endif
+
+#if defined(LESSAMPLER_ENABLE_NEURAL)
+#include "Synthesis/Neural/NeuralBackend.h"
+#endif
+
+namespace lessampler {
+
+    std::unique_ptr<VocoderBackend> CreateVocoderBackend(VocoderKind kind) {
+        switch (kind) {
+            case VocoderKind::world:
+                return CreateWorldBackend();
+            case VocoderKind::llsm:
+#if defined(LESSAMPLER_ENABLE_LLSM)
+                return CreateLlsmBackend();
+#else
+                throw parameter_error("The LLSM backend is not enabled in this build");
+#endif
+            case VocoderKind::neural:
+#if defined(LESSAMPLER_ENABLE_NEURAL)
+                return CreateNeuralBackend();
+#else
+                throw parameter_error("The neural backend is not enabled in this build");
+#endif
+        }
+        throw parameter_error("Unknown vocoder backend");
+    }
+
+    std::string AvailableVocoderBackends() {
+        std::string backends = "world";
+#if defined(LESSAMPLER_ENABLE_LLSM)
+        backends += " llsm";
+#endif
+#if defined(LESSAMPLER_ENABLE_NEURAL)
+        backends += " neural";
+#endif
+        return backends;
+    }
+
+}// namespace lessampler

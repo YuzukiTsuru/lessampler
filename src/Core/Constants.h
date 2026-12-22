@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_CONSTANTS_H
-#define LESSAMPLER_CONSTANTS_H
+#ifndef LESSAMPLER_CORE_CONSTANTS_H
+#define LESSAMPLER_CORE_CONSTANTS_H
 
 #include <string_view>
 
@@ -24,4 +24,4 @@ namespace lessampler {
     }// namespace constants
 }// namespace lessampler
 
-#endif//LESSAMPLER_CONSTANTS_H
+#endif//LESSAMPLER_CORE_CONSTANTS_H

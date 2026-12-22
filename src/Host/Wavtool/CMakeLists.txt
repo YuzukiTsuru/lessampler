@@ -1,13 +1,11 @@
-add_library(Wavtool
-        WavAssembly.cpp
-        WavAssembly.h
-        WavtoolProtocol.cpp
-        WavtoolProtocol.h
+add_library(HostWavtool
         WavtoolPlan.cpp
         WavtoolPlan.h
+        WavtoolProtocol.cpp
+        WavtoolProtocol.h
 )
-
-target_link_libraries(Wavtool PUBLIC
+target_link_libraries(HostWavtool PUBLIC
+        Assembly
         Audio
         Core
         tomlplusplus::tomlplusplus

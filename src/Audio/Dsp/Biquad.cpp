@@ -41,6 +41,19 @@ namespace lessampler {
         SetCoefficients((1.0 + cosine) / 2.0, -(1.0 + cosine), (1.0 + cosine) / 2.0,
                         a0, -2.0 * cosine, 1.0 - alpha);
     }
+    void Biquad::SetLowPass(int sample_rate, double frequency_hz, double q) {
+        if (sample_rate <= 0 || frequency_hz <= 0.0 || frequency_hz >= static_cast<double>(sample_rate) / 2.0) {
+            SetCoefficients(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+            return;
+        }
+        const double omega = 2.0 * std::numbers::pi * frequency_hz / static_cast<double>(sample_rate);
+        const double cosine = std::cos(omega);
+        const double alpha = std::sin(omega) / (2.0 * std::max(q, 0.01));
+        const double a0 = 1.0 + alpha;
+        SetCoefficients((1.0 - cosine) / 2.0, 1.0 - cosine, (1.0 - cosine) / 2.0,
+                        a0, -2.0 * cosine, 1.0 - alpha);
+    }
+
 
     void Biquad::SetLowShelf(int sample_rate, double frequency_hz, double gain_db) {
         if (sample_rate <= 0 || frequency_hz <= 0.0 || frequency_hz >= static_cast<double>(sample_rate) / 2.0 ||

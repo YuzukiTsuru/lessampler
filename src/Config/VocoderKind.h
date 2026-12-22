@@ -8,14 +8,15 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_VOCODERKIND_H
-#define LESSAMPLER_VOCODERKIND_H
+#ifndef LESSAMPLER_CONFIG_VOCODERKIND_H
+#define LESSAMPLER_CONFIG_VOCODERKIND_H
 
 #include <algorithm>
-#include <cctype>
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include "Core/Text.h"
 
 namespace lessampler {
 
@@ -38,10 +39,7 @@ namespace lessampler {
     }
 
     inline std::optional<VocoderKind> ParseVocoderKind(std::string_view name) {
-        std::string lower(name);
-        std::ranges::transform(lower, lower.begin(), [](unsigned char c) {
-            return static_cast<char>(std::tolower(c));
-        });
+        const std::string lower = ToLower(name);
 
         if (lower == "world") {
             return VocoderKind::world;
@@ -57,4 +55,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_VOCODERKIND_H
+#endif//LESSAMPLER_CONFIG_VOCODERKIND_H

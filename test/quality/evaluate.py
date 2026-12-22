@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import cmath
 import math
 import shutil
 import subprocess
@@ -34,9 +35,11 @@ DEFAULT_MIN_CHUNK_RMS = 1e-3
 DEFAULT_F0_MARGIN_MS = 30.0
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "test" / "utau-cli"))
 
-from render_ust import TICKS_PER_QUARTER, parse_ust, pitch_points, pitch_value  # noqa: E402
+from lessampler_host.breath import breath_alias, is_breath_lyric  # noqa: E402
+from lessampler_host.pitch import SongPitch  # noqa: E402
+from lessampler_host.ust import TimedNote, parse_ust, timed_notes  # noqa: E402
 
 
 class EvaluationError(RuntimeError):
@@ -108,88 +111,33 @@ def level_metrics(samples: array) -> dict[str, float | None]:
     }
 
 
-def note_targets(ust: Path) -> list[dict[str, object]]:
+def song_notes(ust: Path) -> list[TimedNote]:
+    """Every rendered note, including the breath aliases sung as notes."""
     tempo, _, notes = parse_ust(ust)
-    if tempo <= 0.0:
-        tempo = 120.0
-    tick = 0
-    targets: list[dict[str, object]] = []
-    for note in notes:
-        try:
-            length = int(note.get("Length", "0"))
-        except ValueError:
-            continue
-        if length <= 0:
-            continue
-        start_ms = tick * 60_000.0 / (tempo * TICKS_PER_QUARTER)
-        tick += length
-        lyric = note.get("Lyric", "").strip()
-        if not lyric or lyric.upper() == "R" or lyric.lower() == "x":
-            continue
-        try:
-            midi = int(note.get("NoteNum", "60"))
-        except ValueError:
-            continue
-        targets.append(
-            {
-                "start": start_ms,
-                "end": start_ms + length * 60_000.0 / (tempo * TICKS_PER_QUARTER),
-                "midi": midi,
-                "points": pitch_points(note),
-                "vbr": parse_vbr(note),
-            }
-        )
-    return targets
+    return [
+        note
+        for note in timed_notes(notes, tempo if tempo > 0.0 else 120.0)
+        if not is_breath_lyric(note.lyric) or breath_alias(note.lyric) is not None
+    ]
 
 
-def parse_vbr(note: dict[str, str]) -> tuple[float, float, float, float, float, float] | None:
-    text = note.get("VBR", "").strip()
-    if not text:
-        return None
-    fields = [part.strip() for part in text.split(",")]
-    if len(fields) < 3:
-        return None
-    try:
-        length = max(0.0, min(100.0, float(fields[0])))
-        period = max(5.0, min(500.0, float(fields[1])))
-        depth = max(0.0, min(200.0, float(fields[2])))
-        fade_in = max(0.0, min(100.0, float(fields[3]))) if len(fields) > 3 else 0.0
-        fade_out = max(0.0, min(100.0, float(fields[4]))) if len(fields) > 4 else 0.0
-        phase = max(0.0, min(100.0, float(fields[5]))) if len(fields) > 5 else 0.0
-    except ValueError:
-        return None
-    if length <= 0.0 or depth <= 0.0:
-        return None
-    return length, period, depth, fade_in, fade_out, phase
+def sung_notes(ust: Path) -> list[TimedNote]:
+    return [note for note in song_notes(ust) if not is_breath_lyric(note.lyric)]
 
 
-def vibrato_cents(vbr: tuple[float, float, float, float, float, float] | None,
-                  time_ms: float, duration_ms: float) -> float:
-    if vbr is None or duration_ms <= 0.0 or time_ms <= 0.0 or time_ms > duration_ms:
-        return 0.0
-    length, period, depth, fade_in, fade_out, phase = vbr
-    vibrato_ms = duration_ms * length / 100.0
-    if vibrato_ms <= 0.0 or time_ms < duration_ms - vibrato_ms:
-        return 0.0
-    position = (time_ms - (duration_ms - vibrato_ms)) / vibrato_ms
-    gain = 1.0
-    if fade_in > 0.0 and position < fade_in / 100.0:
-        gain *= position / (fade_in / 100.0)
-    if fade_out > 0.0 and position > 1.0 - fade_out / 100.0:
-        gain *= (1.0 - position) / (fade_out / 100.0)
-    gain = max(0.0, min(1.0, gain))
-    angle = 2.0 * math.pi * ((time_ms - (duration_ms - vibrato_ms)) / period + phase / 100.0)
-    return depth * gain * math.sin(angle)
+def note_targets(ust: Path) -> list[dict[str, object]]:
+    notes = song_notes(ust)
+    pitch = SongPitch(notes)
+    return [
+        {"start": note.start_ms, "end": note.end_ms, "pitch": pitch, "index": index}
+        for index, note in enumerate(notes)
+        if not is_breath_lyric(note.lyric)
+    ]
 
 
 def target_hz(note: dict[str, object], t_ms: float) -> float:
-    points = note["points"]
-    fallback = points[0][1] if points else 0.0
-    time_ms = t_ms - float(note["start"])
-    duration_ms = float(note["end"]) - float(note["start"])
-    cents = pitch_value(points, time_ms, fallback) * 10.0
-    cents += vibrato_cents(note.get("vbr"), time_ms, duration_ms)  # type: ignore[arg-type]
-    return 440.0 * 2.0 ** ((int(note["midi"]) - 69) / 12.0) * 2.0 ** (cents / 1200.0)
+    tenths = note["pitch"].value(note["index"], t_ms)  # type: ignore[attr-defined]
+    return 440.0 * 2.0 ** ((tenths / 10.0 - 69.0) / 12.0)
 
 
 def dump_f0(lessampler: Path, wav: Path, output: Path) -> None:
@@ -281,24 +229,92 @@ def f0_metrics(
     return result
 
 
+def spectrum_db(samples: array, start: int, size: int) -> list[float]:
+    """Hann-windowed log power in 24 bands from 100 Hz up, relative to the frame's mean."""
+    values = [
+        complex(samples[start + i] * (0.5 - 0.5 * math.cos(2.0 * math.pi * i / size)))
+        for i in range(size)
+    ]
+
+    def fft(data: list[complex]) -> list[complex]:
+        count = len(data)
+        if count == 1:
+            return data
+        even = fft(data[0::2])
+        odd = fft(data[1::2])
+        half = count // 2
+        turned = [cmath.exp(-2j * math.pi * k / count) * odd[k] for k in range(half)]
+        return [even[k] + turned[k] for k in range(half)] + [even[k] - turned[k] for k in range(half)]
+
+    power = [abs(value) ** 2 for value in fft(values)[: size // 2]]
+    first = 3
+    edges = [first * (size / 2 / first) ** (band / 24) for band in range(25)]
+    bands = []
+    for low, high in zip(edges, edges[1:]):
+        begin = int(low)
+        end = max(begin + 1, int(high))
+        bands.append(10.0 * math.log10(sum(power[begin:end]) / (end - begin) + 1e-9))
+    mean = sum(bands) / len(bands)
+    return [band - mean for band in bands]
+
+
+def join_metrics(notes: list[TimedNote], samples: array, sample_rate: int) -> dict[str, object]:
+    """Level and timbre continuity where one note directly follows another.
+
+    dip_db and bump_db are how far the level falls below or rises above the
+    line between the levels on both sides. spectral_jump_db is the largest
+    change of the band spectrum between frames 12 ms apart. Medians over all
+    joins, plus the worst dip and bump.
+    """
+    window = max(1, int(0.015 * sample_rate))
+    hop = max(1, int(0.003 * sample_rate))
+    size = 1024
+    dips: list[float] = []
+    bumps: list[float] = []
+    jumps: list[float] = []
+    for previous, note in zip(notes, notes[1:]):
+        if note.start_ms > previous.end_ms + 1e-4:
+            continue
+        # The fades lie before the note start, inside the preutterance.
+        begin = int((note.start_ms - 160.0) * sample_rate / 1000.0)
+        end = int((note.start_ms + 60.0) * sample_rate / 1000.0)
+        if begin < 0 or end + size >= len(samples):
+            continue
+        levels = [
+            20.0 * math.log10(rms(samples, start, start + window) + 1e-6) for start in range(begin, end - window, hop)
+        ]
+        side = 6
+        left = sum(levels[:side]) / side
+        right = sum(levels[-side:]) / side
+        offsets = [
+            level - (left + (right - left) * index / (len(levels) - 1)) for index, level in enumerate(levels)
+        ]
+        dips.append(max(0.0, -min(offsets)))
+        bumps.append(max(0.0, max(offsets)))
+        spectra = [spectrum_db(samples, start, size) for start in range(begin, end - size // 2, hop * 2)]
+        jumps.append(
+            max(
+                math.sqrt(sum((a - b) ** 2 for a, b in zip(first, second)) / len(first))
+                for first, second in zip(spectra, spectra[2:])
+            )
+        )
+
+    def median(values: list[float]) -> float | None:
+        return sorted(values)[len(values) // 2] if values else None
+
+    return {
+        "count": len(dips),
+        "dip_db": median(dips),
+        "bump_db": median(bumps),
+        "worst_dip_db": max(dips, default=None),
+        "worst_bump_db": max(bumps, default=None),
+        "spectral_jump_db": median(jumps),
+    }
+
+
 def seam_metrics(ust: Path, samples: array, sample_rate: int) -> dict[str, object]:
-    tempo, _, notes = parse_ust(ust)
-    if tempo <= 0.0:
-        tempo = 120.0
-    tick = 0
-    starts: list[float] = []
-    for note in notes:
-        try:
-            length = int(note.get("Length", "0"))
-        except ValueError:
-            continue
-        if length <= 0:
-            continue
-        start_ms = tick * 60_000.0 / (tempo * TICKS_PER_QUARTER)
-        tick += length
-        lyric = note.get("Lyric", "").strip()
-        if lyric and lyric.upper() != "R" and lyric.lower() != "x":
-            starts.append(start_ms)
+    notes = sung_notes(ust)
+    starts = [note.start_ms for note in notes]
 
     window = max(1, int(0.002 * sample_rate))
     side_near = max(1, int(0.010 * sample_rate))
@@ -339,6 +355,7 @@ def seam_metrics(ust: Path, samples: array, sample_rate: int) -> dict[str, objec
         "evaluated": evaluated,
         "median": ratios[len(ratios) // 2] if ratios else 0.0,
         "longest_silence_ms": longest * 1000.0 / sample_rate,
+        "joins": join_metrics(notes, samples, sample_rate),
     }
 
 

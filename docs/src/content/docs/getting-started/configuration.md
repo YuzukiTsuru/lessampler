@@ -3,7 +3,36 @@ title: "Configuration"
 description: "lessampler.less, model caches and performance."
 ---
 
-`lessampler.less` is created next to the executable on first run. It is TOML. Delete it to regenerate defaults.
+`lessampler.less` is created next to the executable on first run. It is TOML and holds only the settings worth choosing:
+
+```toml
+[config]
+version = "git-hash"
+debug = false
+
+[audio_model]
+backend = "world"        # "world", "llsm", or "neural"
+
+[f0]
+neural_model_path = ""   # optional RMVPE pitch model
+
+[neural]
+preset = "nhv"           # "nhv" or "pc-nsf-hifigan"
+model_path = ""          # vocoder model for backend = "neural" and --polish
+
+[master]
+preset = "warm"          # "none", "natural", "warm", or "power"
+
+[style]
+default = "natural"      # "natural", "clear", "cry", or "growl"
+```
+
+Everything else is automatic. Noise in the samples, pitch-tracking errors and uneven recording levels are measured and corrected per sample, so there is nothing to set for a poor voicebank. For a known use case the [configurator](configurator.md) writes the file; model downloads are in [DNN deployment](../guides/neural-deployment.md).
+
+The advanced keys below still work in `lessampler.less` and `lessvoice.less`. Files written by older versions keep working unchanged.
+
+<details>
+<summary>Advanced keys and their defaults</summary>
 
 ```toml
 [config]
@@ -12,7 +41,7 @@ debug = false
 
 [audio_model]
 backend = "world"           # "world", "llsm", or "neural"
-frame_period = 5.805442176870748
+frame_period = 5.804988662131519
 fft_size = "auto"
 model_amp = 0.85
 
@@ -35,6 +64,8 @@ ap_threshold = 0.10
 
 [neural]
 preset = "nhv"              # "nhv" or "pc-nsf-hifigan"
+frontend = "world"          # "world", "world-spectral", "source-mel", or "source-wave"
+source_hop = 128            # source-mel mel hop; fft_size >= source_hop
 model_path = ""             # NHVSing- or PC-NSF-compatible ONNX file
 threads = 0                 # 0 lets ONNX Runtime choose
 target_rms = 0.111
@@ -57,9 +88,21 @@ mel_input = "mel"
 f0_input = "f0"
 uv_input = "uv"
 waveform_output = "waveform"
+
+[master]
+preset = "warm"             # "none", "natural", "warm", or "power"; used by --polish
+
+[style]
+default = "natural"         # "natural", "clear", "cry", or "growl"
+amount = 1.0                # 0..1, scales the default weight
+morph_ms = 0.0              # 0 = spread a start>end morph over the note
 ```
 
-`backend` selects the synthesis path. Selecting a backend that is not compiled in throws a `parameter_error`. `[neural] model_path` is required by the neural backend, `--polish`, and `--feature-plan`; model weights are not bundled. `[neural] preset = "pc-nsf-hifigan"` selects the OpenVPI 44.1 kHz / hop 512 / `mel`+`f0` contract; the remaining fields override the preset for other vocoders. Preset names are case-insensitive and stored canonical.
+</details>
+
+`backend` selects the synthesis path. Selecting a backend that is not compiled in throws a `parameter_error`. `[neural] model_path` is required by the neural backend, `--polish`, and `--feature-plan`; model weights are not bundled, and download locations are listed in [DNN deployment](../guides/neural-deployment.md). `[neural] preset = "pc-nsf-hifigan"` selects the OpenVPI 44.1 kHz / hop 512 / `mel`+`f0` contract; the remaining fields override the preset for other vocoders. Preset names are case-insensitive and stored canonical.
+
+`[neural] frontend` selects how mel/F0 are built for the per-note neural backend. `"world"` (default) renders the time/pitch-transformed WORLD model and extracts mel from that waveform. `"world-spectral"` reads the transformed WORLD spectrogram directly. `"source-mel"` extracts mel from the original voicebank sample and maps it through the UTAU time/pitch controls; `source_hop` sets its mel hop (default 128). `"source-wave"` maps the source waveform through the UTAU time controls before extracting mel. The source-mel, source-wave, and world-spectral frontends are experimental: the current benchmark favors `world`, and their F0/seam metrics are worse on the reference excerpt.
 
 `[f0] estimator` is `auto`, `harvest`, `dio`, `llsm`, or `neural`. `auto` follows `[audio_model] backend`: WORLD uses Harvest, LLSM uses Harvest followed by `llsm_refine_f0`, and neural uses RMVPE. If the optional estimator is not compiled, or the RMVPE model is missing, `auto` falls back to Harvest with a warning. An explicitly selected `llsm` or `neural` estimator that is unavailable throws instead of falling back. The old `[f0] f0_mode = "DIO" | "HARVEST"` key is still read as a deprecated alias for `estimator`; when both are present, `estimator` wins.
 
@@ -69,14 +112,16 @@ Old `lessampler.fex` files, both TOML and legacy INI, are migrated automatically
 
 A voicebank can override the global config with `<voicebank>/lessvoice.less`; `ConfigResolver` caches the result per directory.
 
+`[style]` sets the default voice color. A note can override it with UST `Flags` (`C`, `Y`, `G`, and `>` for a start-to-end morph). Voice style is synthesis-only and is excluded from the analysis fingerprint, so changing it does not rebuild a model cache. The flag grammar and the automatic breath/vibrato/portamento settings are in [Expression and voice color](../guides/expression.md).
+
 ## Model caches
 
 All caches are sidecars next to the source WAV. Both record a config fingerprint and the source size/mtime, so a settings change or a modified sample invalidates them.
 
 | File | Owner | Contents |
 | --- | --- | --- |
-| `.lessaudio` | `Vocoder/World/WorldModelCache` | WORLD F0, spectrogram, aperiodicity; format v2 |
-| `.lessllsm` | `Vocoder/Llsm/LlsmCache` | layer-1 F0, RD, VSPHSE, VTMAGN, noise model; format v1 |
+| `.lessaudio` | `Synthesis/World/WorldModelCache` | WORLD F0, spectrogram, aperiodicity; format v2 |
+| `.lessllsm` | `Synthesis/Llsm/LlsmCache` | layer-1 F0, RD, VSPHSE, VTMAGN, noise model; format v1 |
 
 The WORLD backend loads or rebuilds `.lessaudio`; the LLSM backend uses `.lessllsm` and never writes `.lessaudio`. The neural backend reuses `.lessaudio` and writes no cache of its own. Cache writes are best-effort: a read-only voicebank still renders, and batch modeling reports real analysis errors.
 

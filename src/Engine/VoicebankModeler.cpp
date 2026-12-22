@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
 #include <exception>
 #include <format>
 #include <mutex>
@@ -22,21 +21,18 @@
 #include <vector>
 
 #include "Audio/SampleSource.h"
-#include "Core/Exception.h"
+#include "Core/Error.h"
 #include "Core/Log.h"
-#include "Vocoder/Common/F0Estimator.h"
-#include "Vocoder/World/WorldModelStore.h"
+#include "Core/Text.h"
+#include "Pitch/F0EstimatorFactory.h"
+#include "Synthesis/World/WorldModelStore.h"
 
 namespace lessampler {
 
     namespace {
 
         bool has_wav_extension(const std::filesystem::path &path) {
-            std::string extension = path.extension().string();
-            std::ranges::transform(extension, extension.begin(), [](unsigned char c) {
-                return static_cast<char>(std::tolower(c));
-            });
-            return extension == ".wav";
+            return ToLower(path.extension().string()) == ".wav";
         }
 
     }// namespace

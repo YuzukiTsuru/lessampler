@@ -46,7 +46,7 @@ if [[ "${LESSAMPLER_POLISH:-0}" == "1" ]]; then
     extra+=(--polish)
 fi
 
-python3 "$root/scripts/render_ust.py" \
+python3 "$root/test/utau-cli/render_ust.py" \
     --ust "$ust" \
     --voicebank "$voicebank" \
     --output "$output" \

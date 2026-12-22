@@ -3,7 +3,9 @@ title: "Neural backends"
 description: "NHVSing, whole-song polish and feature-level assembly."
 ---
 
-The optional neural path uses an ONNX vocoder. The default is NHVSing: 44.1 kHz, hop 256, 128-bin log-mel between 40 Hz and 16 kHz, plus continuous F0 and an unvoiced flag. NHVSing V3.3 is about 7.8 MB with 0.478 M parameters. The NHVSing code is MIT; its published weights are non-commercial and are not bundled.
+The optional neural path uses an ONNX vocoder. The default is NHVSing: 44.1 kHz, hop 256, 128-bin log-mel between 40 Hz and 16 kHz, plus continuous F0 and an unvoiced flag. NHVSing V3.3 is about 7.6 MB with 0.478 M parameters. The NHVSing code is MIT; its published weights are non-commercial and are not bundled.
+
+Step-by-step build setup, ONNX Runtime deployment, model URLs and hashes are in [DNN deployment](neural-deployment.md). This page describes how the neural paths behave once they are configured.
 
 A vocoder descriptor now carries the sample rate, hop/FFT size, mel range/base/scale, tensor names, F0/uv inputs and mel layout. `[neural] preset = "pc-nsf-hifigan"` selects the OpenVPI PC-NSF-HiFiGAN contract: 44.1 kHz, hop 512, 2048-point window, 128 bins, 40–16 kHz natural-log Slaney mel, `mel` + `f0` inputs and a `waveform` output. Its weights are CC BY-NC-SA 4.0 and are not bundled. Other fields can override the preset when a model's `vocoder.yaml` differs.
 
@@ -36,6 +38,8 @@ threads = 4
 
 The preset uses hop 512, natural-log Slaney mel, `mel` + `f0` inputs and no uv input. Mel is time-major; the model adapter reads the ONNX input shapes and accepts a 2-D `[1,T]` or 3-D `[1,1,T]` F0 tensor. Mel RMS normalization is disabled because the PC-NSF mel comes from an acoustic model, not a normalized waveform.
 
+All neural modes interpolate F0 only between voiced frames, so a voicing boundary never produces a pitch dive, and pad the input to a whole hop so note tails are not cut.
+
 On the 245 s reference song, PC-NSF whole-song polish scores about the same as NHVSing (3.18 full, 3.60 on the 35–80 s high-note excerpt vs 3.69). The per-note neural path improves the high excerpt from 2.99 to 3.26 but scores lower overall (2.82). PC-NSF is an alternative, not the default; A/B it on the target voicebank.
 
 ## RMVPE F0 estimator
@@ -57,7 +61,22 @@ The adapter accepts two common ONNX contracts:
 - `audio` / `waveform` input and a 360-bin `salience` output (`[1,T,360]` or `[1,360,T]`). Salience is decoded with the RMVPE cents mapping, a local weighted average around the peak, and `neural_threshold` for voicing.
 - `waveform` + `threshold` inputs and `f0` + `uv` outputs, as used by OpenUtau's RMVPE package. `f0` is Hz and `uv` marks unvoiced frames.
 
+The OpenUtau `rmvpe` dependency package (`230917`, `rmvpe.oudep`) is the tested source for the second contract; extract its `rmvpe.onnx` and point `[f0] neural_model_path` at it. The download URL and hashes are in [DNN deployment](neural-deployment.md). The weights are not bundled and remain subject to their own license.
+
 Input is resampled to 16 kHz; RMVPE frames are 10 ms and are resampled to `[audio_model] frame_period`. The default `neural_ceil = 1200` matches the current WORLD transform average window; RMVPE itself supports up to 2000 Hz. Weights are not bundled. `estimator = "auto"` falls back to Harvest when the model path is missing; an explicit `estimator = "neural"` throws. `--polish` and `--feature-plan` also follow `[audio_model] backend`, so set `estimator = "neural"` explicitly if you want RMVPE on a WORLD-configured song.
+
+## Per-note frontends
+
+`[neural] frontend` controls what the per-note vocoder sees:
+
+| Value | Feature source |
+| --- | --- |
+| `world` (default) | Time/pitch-transformed WORLD model, rendered to a preliminary waveform, then mel extraction |
+| `world-spectral` | Mel computed directly from the transformed WORLD power spectrogram; experimental |
+| `source-mel` | Mel extracted from the original voicebank sample at `source_hop` (default 128), then time-mapped and driven by the UTAU pitch track |
+| `source-wave` | Source waveform mapped through the UTAU time controls before mel extraction; preserves source phase/transients but not target pitch in the preliminary waveform |
+
+The source-mel frontend is the hifisampler-style source-constrained idea: the voicebank sample stays the articulation source and the vocoder receives the target F0 from UTAU. In the current benchmark it did not beat the default `world` frontend: on the 45 s reference excerpt, NHVSing scored 2.96 versus 3.40 and PC-NSF 3.13 versus 3.35, with higher F0 MAE and more seam dips. `source-wave` scored 2.88/3.05, and `world-spectral` was worse still. All three remain experimental and are not the default.
 
 ## Whole-song polish
 
@@ -65,9 +84,11 @@ Input is resampled to 16 kHz; RMVPE frames are 10 ms and are resampled to `[audi
 
 ## Feature-level assembly
 
-`lessampler --feature-plan plan.toml` avoids double vocoding. It reuses the wavtool plan, slices each note WAV by `skip_ms`/`length_ms`, extracts raw mel and F0, applies the UST envelope in mel/F0 space, and sums the notes on one global timeline. A single global level shift maps the assembled mix to the model's target RMS while preserving per-note dynamics. NHVSing runs once over the whole song; the output is level-matched to a reference mix built from the same note buffers.
+`lessampler --feature-plan plan.toml` avoids double vocoding. It reuses the wavtool plan, slices each note WAV by `skip_ms`/`length_ms`, extracts raw mel and F0, applies the UST envelope in mel/F0 space, and sums the notes on one global timeline. With `join = "smooth"` connected notes are crossfaded and level-matched in the same way as in the wavtool. Notes keep their sub-hop onset on the mel grid. For level-normalized models such as NHVSing, a single global level shift maps the assembled mix to the model's target RMS while preserving per-note dynamics; PC-NSF receives the original level. NHVSing runs once over the whole song; the output is level-matched to a reference mix built from the same note buffers.
 
-Feature-level assembly is meant for WORLD or LLSM note renders. Feeding it per-note neural renders would run the vocoder twice. `scripts/render_ust.py --feature` selects it instead of wavtool assembly.
+Feature-level assembly is meant for WORLD or LLSM note renders. Feeding it per-note neural renders would run the vocoder twice. `test/utau-cli/render_ust.py --feature` selects it instead of wavtool assembly.
+
+Per-note voice color is already baked into the note WAVs, but both `--polish` and `--feature-plan` re-estimate F0 and mel from those WAVs, so a clear/cry/growl color can be weakened. The wavtool path keeps the full color; see [Expression and voice color](expression.md).
 
 ## Settings
 

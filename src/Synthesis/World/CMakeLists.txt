@@ -1,0 +1,23 @@
+add_library(SynthesisWorld
+        BreathyVoice.cpp
+        BreathyVoice.h
+        WorldAnalyzer.cpp
+        WorldAnalyzer.h
+        WorldBackend.cpp
+        WorldBackend.h
+        WorldModel.h
+        WorldModelCache.cpp
+        WorldModelCache.h
+        WorldModelStore.cpp
+        WorldModelStore.h
+        WorldSynthesizer.cpp
+        WorldSynthesizer.h
+        WorldTransform.cpp
+        WorldTransform.h
+)
+target_link_libraries(SynthesisWorld PUBLIC
+        SynthesisApi
+        Pitch
+        world::core
+        Threads::Threads
+)

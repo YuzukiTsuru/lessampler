@@ -9,10 +9,14 @@ description: "SingMOS-Pro and objective metrics with a versioned JSON report."
 
 - MOS model: SingMOS-Pro `South-Twilight/SingMOS:v1.1.2`, `singmos_pro`.
 - Input to the MOS model: mono, 16 kHz. Chunks are 10 s; chunks with RMS below 0.001 are dropped so rests do not dominate. The report gives the mean, p10 and minimum over the remaining chunks.
-- Objective metrics: F0 MAE, median error, gross pitch error and VUV error against the UST note/PBS/PBY target; note-boundary seam dips; longest silence; peak and RMS level.
+- Objective metrics: F0 MAE, median error, gross pitch error and VUV error against the UST note/PBS/PBY target; note-boundary seam dips; level and timbre continuity at joins; longest silence; peak and RMS level.
 - The report schema is versioned (`schema_version: 1`). The model version, chunk length and silence gate are written into the report.
 
-The F0 target is the UST curve. Inside a preutterance or overlap two notes can sound at once; a single F0 estimate can match only one of them. Read GPE and VUV together with the seam metric instead of treating them as a per-note score. The target CSV is produced by `lessampler --f0`, so it follows `[f0] estimator`; keep the same estimator when comparing renders, otherwise the target and the render may use different detectors.
+The F0 target is the pitch curve the host renders (`SongPitch` in `test/utau-cli/lessampler_host/pitch.py`), including automatic vibrato and portamento. Inside a preutterance or overlap two notes can sound at once; a single F0 estimate can match only one of them. Read GPE and VUV together with the seam metric instead of treating them as a per-note score. The target CSV is produced by `lessampler --f0`, so it follows `[f0] estimator`; keep the same estimator when comparing renders, otherwise the target and the render may use different detectors.
+
+`seams.joins` covers notes that directly follow each other, from 160 ms before to 60 ms after the note start. `dip_db` and `bump_db` are the largest fall below and rise above the line between the levels on both sides; `spectral_jump_db` is the largest change of the band spectrum over 12 ms. The values are medians over all joins, with the worst dip and bump listed separately. A change of vowel or a consonant also counts, so compare renders of the same song rather than reading the numbers alone.
+
+Breath markers and rests are excluded from the F0 and seam targets. If a render uses a non-default `expression.toml`, the evaluator still assumes the built-in defaults; evaluate with the default expression file or compare renders that use the same settings.
 
 ## Setup
 
@@ -106,6 +110,38 @@ ctest --preset max-gcc -L evaluation --output-on-failure
 ```
 
 `f0`, `seams` and `mos` are `null` when the matching input was not requested. With `--min-mos`, each MOS block also contains `passed`.
+
+## Finding faults
+
+`test/quality/check_artifacts.py` points at audible faults instead of scoring the song. It works out which part of which recording should sound at every 5 ms and compares the render with it:
+
+```bash
+python test/quality/check_artifacts.py --ust song.ust --voicebank path/to/bank render.wav
+```
+
+| Fault | Meaning |
+| --- | --- |
+| `pop` | a sudden onset the recording does not have |
+| `extra`, `missing` | a sound much louder or quieter than in the recording |
+| `buzz` | voice where the recording has breath, a consonant or silence |
+| `rough` | noise where the recording has clear voice |
+| `pitch` | voice away from the pitch of the UST |
+| `level` | a vowel at least 6 dB away from its neighbours |
+
+Use it on a `--master none` render. It needs numpy, prints the time and lyric of every fault, and exits with 1 when it finds any. It cannot judge the timbre of a voicebank or how expressive the singing is.
+
+A `level` fault also allows for how quiet the recording itself is there, with 6 dB for the nasal `ん`, and a soft unvoiced breath in a rest is not reported.
+
+## Marking faults by ear
+
+`test/quality/review/server.py` shows renders in the browser, with their lyrics and the faults found above, and lets you mark more:
+
+```bash
+python test/quality/check_artifacts.py --sidecar --ust song.ust --voicebank path/to/bank renders/song.wav
+python test/quality/review/server.py renders
+```
+
+Open the printed address. The page is reachable from this computer only; marks are saved in `renders/marks.json`.
 
 ## Limits
 

@@ -163,6 +163,10 @@ configure_file(
         "${PROJECT_BINARY_DIR}/lessconfig.h"
 )
 
+if (LESSAMPLER_ENABLE_LLSM)
+    include("${PROJECT_SOURCE_DIR}/cmake/Llsm.cmake")
+endif ()
+
 add_subdirectory(src)
 
 if (LESSAMPLER_BUILD_TESTS)

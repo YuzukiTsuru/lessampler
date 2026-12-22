@@ -9,19 +9,18 @@
  */
 
 #include <exception>
+#include <string_view>
+#include <vector>
 
 #include "App/Application.h"
 #include "Core/Log.h"
 
-using namespace lessampler;
-
 int main(int argc, char *argv[]) {
     try {
-        Application application(argc, argv);
-        return application.run();
+        const std::vector<std::string_view> args(argv, argv + argc);
+        return lessampler::RunApplication(args);
     } catch (const std::exception &error) {
         LOG_ERROR << error.what();
         return -1;
     }
-    return 0;
 }

@@ -8,16 +8,16 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "VoicebankConfig.h"
+#include "Config/VoicebankConfig.h"
 
 #include <format>
 #include <utility>
 
 #include <toml++/toml.hpp>
 
-#include "ConfigParser.h"
+#include "Config/ConfigReader.h"
 #include "Core/Constants.h"
-#include "Core/Exception.h"
+#include "Core/Error.h"
 #include "Core/Log.h"
 
 namespace lessampler {
@@ -34,26 +34,26 @@ namespace lessampler {
 
     }// namespace
 
-    VoicebankConfig::VoicebankConfig(const std::filesystem::path &voice_file_path, Config _configure)
-        : configure(std::move(_configure)), voice_path(directory_of(voice_file_path)) {
+    VoicebankConfig::VoicebankConfig(const std::filesystem::path &voice_file_path, Config configure)
+        : config_(std::move(configure)), voice_dir_(directory_of(voice_file_path)) {
         SetVoiceConfig();
     }
 
-    VoicebankConfig::VoicebankConfig(Config _configure) : configure(std::move(_configure)) {}
+    VoicebankConfig::VoicebankConfig(Config configure) : config_(std::move(configure)) {}
 
     void VoicebankConfig::SetVoiceConfig() {
-        if (voice_path.empty()) {
+        if (voice_dir_.empty()) {
             return;
         }
 
-        voice_config_path = voice_path / std::string(lessampler::constants::voicebank_config_file_name);
-        if (!std::filesystem::exists(voice_config_path)) {
-            const auto legacy_path = voice_path / std::string(lessampler::constants::legacy_voicebank_config_file_name);
+        config_path_ = voice_dir_ / std::string(lessampler::constants::voicebank_config_file_name);
+        if (!std::filesystem::exists(config_path_)) {
+            const auto legacy_path = voice_dir_ / std::string(lessampler::constants::legacy_voicebank_config_file_name);
             if (std::filesystem::exists(legacy_path)) {
-                voice_config_path = legacy_path;
+                config_path_ = legacy_path;
             }
         }
-        if (std::filesystem::exists(voice_config_path)) {
+        if (std::filesystem::exists(config_path_)) {
             parse_config();
         }
     }
@@ -61,19 +61,19 @@ namespace lessampler {
     void VoicebankConfig::parse_config() {
         toml::table table;
         try {
-            table = toml::parse_file(voice_config_path.string());
+            table = toml::parse_file(config_path_.string());
         } catch (const toml::parse_error &error) {
             throw parameter_error(std::format("Cannot parse voicebank config {}: {}",
-                                              voice_config_path.string(), error.description()));
+                                              config_path_.string(), error.description()));
         }
 
-        apply_config(table, configure);
-        ResolveModelPaths(configure, voice_path);
-        LOG_DEBUG << std::format("Loaded voicebank config: {}", voice_config_path.string());
+        ApplyConfig(table, config_);
+        ResolveModelPaths(config_, voice_dir_);
+        LOG_DEBUG << std::format("Loaded voicebank config: {}", config_path_.string());
     }
 
     Config VoicebankConfig::GetConfig() const {
-        return configure;
+        return config_;
     }
 
 }// namespace lessampler

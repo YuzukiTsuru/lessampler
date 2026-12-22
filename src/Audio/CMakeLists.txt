@@ -1,24 +1,36 @@
 add_library(Audio
-        AutoAMP.cpp
-        AutoAMP.h
+        AudioBuffer.h
+        AudioInfo.h
         Dsp/Biquad.cpp
         Dsp/Biquad.h
         Dsp/Compressor.cpp
         Dsp/Compressor.h
         Dsp/Declick.cpp
         Dsp/Declick.h
+        Dsp/Fft.cpp
+        Dsp/Fft.h
+        Dsp/GrowlShaper.cpp
+        Dsp/GrowlShaper.h
         Dsp/Limiter.cpp
         Dsp/Limiter.h
         Dsp/MasterChain.cpp
         Dsp/MasterChain.h
+        Dsp/NoiseReducer.cpp
+        Dsp/NoiseReducer.h
         Dsp/Saturator.cpp
         Dsp/Saturator.h
-        Envelope.cpp
-        Envelope.h
+        Level.cpp
+        Level.h
+        NoteLeveler.cpp
+        NoteLeveler.h
+        PeakNormalizer.cpp
+        PeakNormalizer.h
+        Resample.cpp
+        Resample.h
         SampleSource.cpp
         SampleSource.h
-        WavIO.cpp
-        WavIO.h
+        WavFile.cpp
+        WavFile.h
 )
 target_link_libraries(Audio PUBLIC
         Core

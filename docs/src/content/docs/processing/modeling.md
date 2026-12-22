@@ -33,7 +33,7 @@ The analysis frame count is
 $$
 N_f=\left\lfloor\frac{1000N_x}{f_sT_0}\right\rfloor+1,
 \qquad
-T_0=\frac{1000\cdot 256}{44100}\approx 5.8054\ \text{ms}
+T_0=\frac{1000\cdot 256}{44100}\approx 5.8050\ \text{ms}
 $$
 
 by default. Defaults: auto (Harvest for WORLD), 40 Hz floor, 0.1 allowed range for DIO, a 71 Hz CheapTrick floor, and a 1200 Hz RMVPE ceiling. A frame with $f_0=0$ is unvoiced.
@@ -52,6 +52,8 @@ flowchart TD
     E --> G["WorldModel"]
     F --> G
 ```
+
+D4C measures $A$ from 3 kHz up, so a voice fading into breath would hum below that. For frames that repeat poorly between 1 and 3 kHz, $A$ is raised there to the share of noise measured in the waveform; clear voice is not touched.
 
 D4C processes frames in a fixed eight-block partition. The random-safeguard sequence is independent of the worker count, so the analysis is reproducible; `max_workers` changes concurrency only. The result is `WorldModel`: F0, spectrogram, aperiodicity, sample rate, frame period, FFT size and `w_length`.
 
@@ -76,6 +78,6 @@ flowchart TD
 
 ## Neural modeling
 
-The neural backend reuses `.lessaudio` and `WorldTransform`. `Synthesize` renders the transformed WORLD model once, then extracts NHVSing-compatible mel/F0 from that waveform; it writes no cache of its own.
+The neural backend reuses `.lessaudio` and `TransformWorld`. `Synthesize` renders the transformed WORLD model once, then extracts NHVSing-compatible mel/F0 from that waveform; it writes no cache of its own.
 
 Next: [Pitch and time](transform.md).

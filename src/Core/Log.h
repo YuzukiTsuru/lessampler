@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_LOG_H
-#define LESSAMPLER_LOG_H
+#ifndef LESSAMPLER_CORE_LOG_H
+#define LESSAMPLER_CORE_LOG_H
 
 #include <atomic>
 #include <cstdint>
@@ -238,4 +238,4 @@ namespace lessampler {
 #define LOG_ERROR ::lessampler::log::make_line(::lessampler::log::Level::error, __FILE__, LOG_FUNCTION_, __LINE__)
 #define LOG_CRITICAL ::lessampler::log::make_line(::lessampler::log::Level::critical, __FILE__, LOG_FUNCTION_, __LINE__)
 
-#endif//LESSAMPLER_LOG_H
+#endif//LESSAMPLER_CORE_LOG_H

@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_NEURALVOCODERSPEC_H
-#define LESSAMPLER_NEURALVOCODERSPEC_H
+#ifndef LESSAMPLER_CONFIG_NEURALVOCODERSPEC_H
+#define LESSAMPLER_CONFIG_NEURALVOCODERSPEC_H
 
 #include <string>
 #include <string_view>
@@ -36,7 +36,7 @@ namespace lessampler {
     /*
      * Everything the neural front end needs to match a vocoder graph. The
      * defaults are NHVSing-compatible; "pc-nsf-hifigan" switches to the
-     * OpenVPI 44.1 kHz / hop 512 / log10 mel contract and lets every field be
+     * OpenVPI 44.1 kHz / hop 512 / natural-log mel contract and lets every field be
      * overridden in [neural].
      */
     struct NeuralVocoderSpec {
@@ -88,4 +88,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_NEURALVOCODERSPEC_H
+#endif//LESSAMPLER_CONFIG_NEURALVOCODERSPEC_H

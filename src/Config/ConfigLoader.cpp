@@ -8,18 +8,19 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "ConfigLoader.h"
+#include "Config/ConfigLoader.h"
 
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <system_error>
 
 #include <toml++/toml.hpp>
 
-#include "ConfigParser.h"
+#include "Config/ConfigReader.h"
+#include "Config/ConfigWriter.h"
+#include "Config/LegacyIni.h"
 #include "Core/Constants.h"
-#include "Core/Exception.h"
+#include "Core/Error.h"
 #include "Core/Log.h"
 #include "lessconfig.h"
 
@@ -32,22 +33,17 @@ namespace lessampler {
     ConfigLoader::~ConfigLoader() = default;
 
     void ConfigLoader::SetConfig(const std::filesystem::path &exec_path) {
-        config_file_path = exec_path / std::string(lessampler::constants::config_file_name);
+        config_path_ = exec_path / std::string(lessampler::constants::config_file_name);
         const auto legacy_path = exec_path / std::string(lessampler::constants::legacy_config_file_name);
 
-        if (!std::filesystem::exists(config_file_path)) {
+        if (!std::filesystem::exists(config_path_)) {
             if (std::filesystem::exists(legacy_path)) {
                 migrate_legacy_config(legacy_path);
             } else {
-                LOG_DEBUG << std::format("Config file not found, creating defaults: {}", config_file_path.string());
-                std::ofstream out(config_file_path);
-                if (!out) {
-                    throw file_open_error(config_file_path.string());
-                }
-                out << default_config_toml();
-                if (!out) {
-                    throw file_open_error(config_file_path.string());
-                }
+                LOG_DEBUG << std::format("Config file not found, creating defaults: {}", config_path_.string());
+                Config defaults;
+                defaults.version = PROJECT_GIT_HASH;
+                WriteConfig(config_path_, defaults);
             }
         }
 
@@ -57,43 +53,42 @@ namespace lessampler {
     void ConfigLoader::load_or_create() {
         toml::table table;
         try {
-            table = toml::parse_file(config_file_path.string());
+            table = toml::parse_file(config_path_.string());
         } catch (const toml::parse_error &error) {
             LOG_WARN << std::format("Cannot parse {} as TOML: {}. Trying the legacy INI format.",
-                                    config_file_path.string(), error.description());
+                                    config_path_.string(), error.description());
             migrate_legacy_ini();
             try {
-                table = toml::parse_file(config_file_path.string());
+                table = toml::parse_file(config_path_.string());
             } catch (const toml::parse_error &second_error) {
                 throw parameter_error(std::format("Cannot parse config file {}: {}",
-                                                  config_file_path.string(), second_error.description()));
+                                                  config_path_.string(), second_error.description()));
             }
         }
 
-        apply_config(table, configure);
-        ResolveModelPaths(configure, config_file_path.parent_path());
+        ApplyConfig(table, config_);
+        ResolveModelPaths(config_, config_path_.parent_path());
 
-        if (!configure.version.empty() && configure.version != PROJECT_GIT_HASH) {
+        if (!config_.version.empty() && config_.version != PROJECT_GIT_HASH) {
             LOG_WARN << "Configure file version does not match software version.";
         }
     }
-
 
     void ConfigLoader::migrate_legacy_config(const std::filesystem::path &source_path) {
         Config migrated;
 
         try {
             const auto table = toml::parse_file(source_path.string());
-            apply_config(table, migrated);
+            ApplyConfig(table, migrated);
         } catch (const toml::parse_error &) {
             migrated = Config{};
-            if (!parse_legacy_ini_file(source_path, migrated)) {
+            if (!ReadLegacyIni(source_path, migrated)) {
                 throw parameter_error(std::format("Cannot migrate legacy config file: {}", source_path.string()));
             }
         }
 
         migrated.version = PROJECT_GIT_HASH;
-        write_config_toml(config_file_path, migrated);
+        WriteConfig(config_path_, migrated);
 
         const auto backup = source_path.string() + ".bak";
         std::error_code error;
@@ -103,31 +98,31 @@ namespace lessampler {
             LOG_WARN << std::format("Cannot back up legacy config {}: {}", source_path.string(), error.message());
         }
 
-        LOG_WARN << std::format("Migrated {} to {}", source_path.string(), config_file_path.string());
+        LOG_WARN << std::format("Migrated {} to {}", source_path.string(), config_path_.string());
     }
 
     void ConfigLoader::migrate_legacy_ini() {
         Config migrated;
         migrated.version = PROJECT_GIT_HASH;
 
-        if (!parse_legacy_ini_file(config_file_path, migrated)) {
-            throw parameter_error(std::format("Cannot migrate legacy config file: {}", config_file_path.string()));
+        if (!ReadLegacyIni(config_path_, migrated)) {
+            throw parameter_error(std::format("Cannot migrate legacy config file: {}", config_path_.string()));
         }
 
-        const std::filesystem::path backup = config_file_path.string() + ".bak";
+        const std::filesystem::path backup = config_path_.string() + ".bak";
         std::error_code error;
-        std::filesystem::copy_file(config_file_path, backup,
+        std::filesystem::copy_file(config_path_, backup,
                                    std::filesystem::copy_options::overwrite_existing, error);
         if (error) {
             throw file_open_error(backup.string());
         }
 
-        write_config_toml(config_file_path, migrated);
-        LOG_WARN << std::format("Migrated legacy INI config to TOML: {}", config_file_path.string());
+        WriteConfig(config_path_, migrated);
+        LOG_WARN << std::format("Migrated legacy INI config to TOML: {}", config_path_.string());
     }
 
     Config ConfigLoader::GetConfig() const {
-        return configure;
+        return config_;
     }
 
 }// namespace lessampler

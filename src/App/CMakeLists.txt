@@ -1,6 +1,17 @@
 add_executable(lessampler
         Application.cpp
         Application.h
+        Banner.cpp
+        Banner.h
+        CommandLine.cpp
+        CommandLine.h
+        Commands/Commands.h
+        Commands/ExportF0.cpp
+        Commands/ModelVoicebank.cpp
+        Commands/PolishMix.cpp
+        Commands/RenderFeaturePlan.cpp
+        Commands/RenderNote.cpp
+        Commands/Wavtool.cpp
         main.cpp
 )
 
@@ -16,11 +27,11 @@ target_link_libraries(lessampler PRIVATE
         Core
         Config
         Audio
-        Vocoder
+        Assembly
+        Synthesis
         Engine
-        Shine
-        UTAU
-        Wavtool
+        HostResampler
+        HostWavtool
         Threads::Threads
 )
 

@@ -15,11 +15,12 @@
 #include <system_error>
 #include <utility>
 
-#include "Audio/AutoAMP.h"
 #include "Audio/Dsp/Declick.h"
-#include "Core/Exception.h"
+#include "Audio/Dsp/GrowlShaper.h"
+#include "Audio/NoteLeveler.h"
+#include "Core/Error.h"
 #include "Core/Log.h"
-#include "Vocoder/Common/F0Estimator.h"
+#include "Pitch/F0EstimatorFactory.h"
 
 namespace lessampler {
 
@@ -50,6 +51,8 @@ namespace lessampler {
             }
             const std::filesystem::path model_path(configure.neural_model_path);
             identity += "|" + std::to_string(configure.neural_target_rms);
+            identity += "|" + std::string(NeuralFrontendKindName(configure.neural_frontend));
+            identity += "|" + std::to_string(configure.neural_source_hop);
             identity += "|" + configure.neural_spec.fingerprint();
 
             std::error_code error;
@@ -81,19 +84,19 @@ namespace lessampler {
     RenderEngine::RenderEngine(Config global_config, EngineOptions options)
         : configs_(std::move(global_config)), options_(options), analyses_(options.max_cached_analyses) {}
 
-    backend::VocoderBackend &RenderEngine::backend_for(VocoderKind kind) {
+    VocoderBackend &RenderEngine::backend_for(VocoderKind kind) {
         std::lock_guard<std::mutex> lock(backend_mutex_);
         if (const auto it = backends_.find(kind); it != backends_.end()) {
             return *it->second;
         }
 
-        auto backend = backend::CreateVocoderBackend(kind);
+        auto backend = CreateVocoderBackend(kind);
         auto *raw = backend.get();
         backends_.emplace(kind, std::move(backend));
         return *raw;
     }
 
-    backend::AnalysisPtr RenderEngine::analysis_for(const SampleSource &source, const Config &configure) {
+    AnalysisPtr RenderEngine::analysis_for(const SampleSource &source, const Config &configure) {
         auto &backend = backend_for(configure.vocoder);
         const AnalysisKey key{
                 configure.vocoder,
@@ -114,7 +117,7 @@ namespace lessampler {
             ++stats_.analysis_misses;
         }
 
-        auto analysis = backend.Prepare(backend::AnalysisRequest{source, configure, options_.max_threads});
+        auto analysis = backend.Prepare(AnalysisRequest{source, configure, options_.max_threads});
         if (!analysis || analysis->kind() != configure.vocoder) {
             throw parameter_error("Backend returned an invalid analysis");
         }
@@ -127,21 +130,32 @@ namespace lessampler {
         return analysis;
     }
 
-    backend::RenderResult RenderEngine::Render(const SampleSource &source, const RenderParams &params) {
+    AudioBuffer RenderEngine::Render(const SampleSource &source, const NoteParams &params) {
         auto configure = configs_.Resolve(source.path());
         configure = ResolveF0EstimatorConfig(configure, configure.vocoder);
         auto analysis = analysis_for(source, configure);
         auto &backend = backend_for(configure.vocoder);
         LOG_INFO << "Backend: " + std::string(backend.name());
 
-        auto result = backend.Synthesize(backend::SynthesisRequest{*analysis, params});
-        Declick::Apply(result.samples, result.fs);
-        AutoAMP::ApplyInPlace(result.samples, params.volumes);
+        auto render_params = params;
+        if (!render_params.style.from_flags) {
+            const auto weights = WeightsFor(configure.style_default, configure.style_amount);
+            render_params.style.start = weights;
+            render_params.style.end = weights;
+            render_params.style.morph_ms = configure.style_morph_ms;
+        } else if (render_params.style.morphs() && render_params.style.morph_ms == 0.0) {
+            render_params.style.morph_ms = configure.style_morph_ms;
+        }
+
+        auto result = backend.Synthesize(SynthesisRequest{*analysis, render_params});
+        GrowlShaper::Apply(result.samples, result.sample_rate, render_params.style);
+        Declick::Apply(result.samples, result.sample_rate);
+        LevelNote(result.samples, result.sample_rate, render_params.base_length, render_params.volume);
         return result;
     }
 
-    backend::RenderResult RenderEngine::Render(const std::filesystem::path &sample_path,
-                                               const RenderParams &params) {
+    AudioBuffer RenderEngine::Render(const std::filesystem::path &sample_path,
+                                     const NoteParams &params) {
         const SampleSource source(sample_path);
         return Render(source, params);
     }

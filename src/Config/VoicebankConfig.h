@@ -8,12 +8,12 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_CONFIGVOICEBANK_H
-#define LESSAMPLER_CONFIGVOICEBANK_H
+#ifndef LESSAMPLER_CONFIG_VOICEBANKCONFIG_H
+#define LESSAMPLER_CONFIG_VOICEBANKCONFIG_H
 
 #include <filesystem>
 
-#include "Config.h"
+#include "Config/Config.h"
 
 namespace lessampler {
 
@@ -28,14 +28,13 @@ namespace lessampler {
         [[nodiscard]] Config GetConfig() const;
 
     private:
-        Config configure;
-        std::filesystem::path voice_path;
-        std::filesystem::path voice_config_path;
+        Config config_;
+        std::filesystem::path voice_dir_;
+        std::filesystem::path config_path_;
 
-    private:
         void parse_config();
     };
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_CONFIGVOICEBANK_H
+#endif//LESSAMPLER_CONFIG_VOICEBANKCONFIG_H

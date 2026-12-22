@@ -8,12 +8,12 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_CONFIGUNIT_H
-#define LESSAMPLER_CONFIGUNIT_H
+#ifndef LESSAMPLER_CONFIG_CONFIGLOADER_H
+#define LESSAMPLER_CONFIG_CONFIGLOADER_H
 
 #include <filesystem>
 
-#include "Config.h"
+#include "Config/Config.h"
 
 namespace lessampler {
 
@@ -28,10 +28,9 @@ namespace lessampler {
         [[nodiscard]] Config GetConfig() const;
 
     private:
-        std::filesystem::path config_file_path;
-        Config configure;
+        std::filesystem::path config_path_;
+        Config config_;
 
-    private:
         void load_or_create();
 
         void migrate_legacy_ini();
@@ -41,4 +40,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_CONFIGUNIT_H
+#endif//LESSAMPLER_CONFIG_CONFIGLOADER_H

@@ -8,8 +8,8 @@
  * along with lessampler. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef LESSAMPLER_DSP_BIQUAD_H
-#define LESSAMPLER_DSP_BIQUAD_H
+#ifndef LESSAMPLER_AUDIO_DSP_BIQUAD_H
+#define LESSAMPLER_AUDIO_DSP_BIQUAD_H
 
 namespace lessampler {
 
@@ -20,6 +20,7 @@ namespace lessampler {
     class Biquad {
     public:
         void SetHighPass(int sample_rate, double frequency_hz, double q = 0.7071067811865476);
+        void SetLowPass(int sample_rate, double frequency_hz, double q = 0.7071067811865476);
         void SetLowShelf(int sample_rate, double frequency_hz, double gain_db);
         void SetPeaking(int sample_rate, double frequency_hz, double gain_db, double q = 1.0);
         void Reset();
@@ -40,4 +41,4 @@ namespace lessampler {
 
 }// namespace lessampler
 
-#endif//LESSAMPLER_DSP_BIQUAD_H
+#endif//LESSAMPLER_AUDIO_DSP_BIQUAD_H

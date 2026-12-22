@@ -18,13 +18,13 @@
 
 #include <toml++/toml.hpp>
 
+#include "Assembly/Mixer.h"
 #include "Audio/Dsp/MasterChain.h"
-#include "Audio/WavIO.h"
-#include "Core/Exception.h"
+#include "Audio/WavFile.h"
+#include "Core/Error.h"
 #include "Core/MasterPresetKind.h"
-#include "Host/Wavtool/WavAssembly.h"
 
-namespace lessampler::wavtool {
+namespace lessampler {
 
     namespace {
 
@@ -113,6 +113,14 @@ namespace lessampler::wavtool {
             }
         }
 
+        if (const auto *join = table.get("join")) {
+            const auto value = join->value<std::string>();
+            if (!value || (*value != "classic" && *value != "smooth")) {
+                throw parameter_error("wavtool plan field 'join' must be \"classic\" or \"smooth\"");
+            }
+            plan.smooth_joins = *value == "smooth";
+        }
+
         const auto *notes = table["notes"].as_array();
         if (notes == nullptr) {
             throw parameter_error("wavtool plan is missing the [[notes]] array");
@@ -123,7 +131,7 @@ namespace lessampler::wavtool {
             if (note == nullptr) {
                 throw parameter_error("wavtool plan notes must be tables");
             }
-            WavtoolPlanNote entry;
+            TimelineNote entry;
             entry.input = from_utf8(required_string(*note, "input", "wavtool plan note"));
             entry.position_ms = required_double(*note, "position_ms", "wavtool plan note");
             entry.skip_ms = optional_double(*note, "skip_ms", 0.0, "wavtool plan note");
@@ -138,6 +146,13 @@ namespace lessampler::wavtool {
                     throw parameter_error("wavtool plan note field 'envelope' must be a string");
                 }
                 entry.envelope = Envelope::Parse(*text);
+            }
+            if (const auto *connected = note->get("connected")) {
+                const auto value = connected->value<bool>();
+                if (!connected->is_boolean() || !value) {
+                    throw parameter_error("wavtool plan note field 'connected' must be a boolean");
+                }
+                entry.connected = *value;
             }
             plan.notes.push_back(std::move(entry));
         }
@@ -160,7 +175,7 @@ namespace lessampler::wavtool {
                 if (!std::filesystem::exists(note.input)) {
                     continue;
                 }
-                const auto info = WavIO::ProbeWav(note.input);
+                const auto info = WavFile::Probe(note.input);
                 if (sample_rate <= 0) {
                     sample_rate = info.sample_rate;
                 }
@@ -177,19 +192,23 @@ namespace lessampler::wavtool {
             channels = 1;
         }
 
-        WavBuffer output;
+        InterleavedBuffer output;
         output.sample_rate = sample_rate;
         output.channels = channels;
 
-        for (const auto &note: plan.notes) {
-            const auto position = static_cast<std::int64_t>(
-                    std::llround(note.position_ms * static_cast<double>(sample_rate) / 1000.0));
-            WavAssembly::AppendAt(output, WavSegment{note.input, note.skip_ms, note.length_ms, note.envelope}, position);
+        if (plan.smooth_joins) {
+            Mixer::AppendJoined(output, plan.notes);
+        } else {
+            for (const auto &note: plan.notes) {
+                const auto position = static_cast<std::int64_t>(
+                        std::llround(note.position_ms * static_cast<double>(sample_rate) / 1000.0));
+                Mixer::AppendAt(output, MixSegment{note.input, note.skip_ms, note.length_ms, note.envelope}, position);
+            }
         }
 
         MasterChain::Process(output.samples, output.sample_rate, output.channels,
                              CreateMasterOptions(plan.master));
-        WavAssembly::Write(output, plan.output, plan.peak_normalize);
+        Mixer::Write(output, plan.output, plan.peak_normalize);
     }
 
-}// namespace lessampler::wavtool
+}// namespace lessampler
