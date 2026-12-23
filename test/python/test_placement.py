@@ -110,6 +110,21 @@ class OtoTest(unittest.TestCase):
         self.assertEqual(select_entry(entries, "- a", 58, {}).folder, "A3")
         self.assertIsNone(select_entry(entries, "ka", 60, {}))
 
+    def test_empty_alias_takes_the_file_name(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            (Path(temporary) / "oto.ini").write_text("か.wav=,0,20,30,0,0\n", encoding="utf-8")
+            entries = parse_oto(Path(temporary))
+        self.assertEqual(entries[0].alias, "か")
+        # A VCV score sings on a CV voicebank.
+        self.assertIs(select_entry(entries, "a か", 60, {}), entries[0])
+
+    def test_prefix_map_suffix_without_a_pitch(self) -> None:
+        entries = [OtoEntry(Path("low.wav"), "か", "か"), OtoEntry(Path("high.wav"), "かF", "かF")]
+        prefix_map = {"E5": "F"}
+        self.assertEqual(select_entry(entries, "か", 76, prefix_map).alias, "かF")
+        self.assertEqual(select_entry(entries, "か", 60, prefix_map).alias, "か")
+        self.assertEqual(select_entry(entries, "?か", 76, prefix_map).alias, "か")
+
 
 class TempoTest(unittest.TestCase):
     def test_tempo_changes_from_its_note_on(self) -> None:
