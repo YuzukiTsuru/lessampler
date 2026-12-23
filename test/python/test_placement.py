@@ -13,6 +13,7 @@ from lessampler_host.lyrics import fit_lyric, is_plain_song  # noqa: E402
 from lessampler_host.oto import OtoEntry, parse_oto, select_entry  # noqa: E402
 from lessampler_host.placement import MIN_JOIN_MS, note_timing, place_note, resolve_overlaps  # noqa: E402
 from lessampler_host.plan import PlanNote, format_plan  # noqa: E402
+from lessampler_host.render import phrase_start_envelope  # noqa: E402
 from lessampler_host.ust import parse_ust, timed_notes  # noqa: E402
 
 UST = """[#VERSION]
@@ -78,6 +79,17 @@ class PlacementTest(unittest.TestCase):
     def test_note_before_rest_is_not_extended(self) -> None:
         _, second, third = placed_notes(0.0)
         self.assertEqual(note_timing(second, third, True), note_timing(second, third, False))
+
+
+class PhraseStartTest(unittest.TestCase):
+    def test_fades_in_over_the_overlap(self) -> None:
+        def attack(overlap: float) -> str:
+            entry = OtoEntry(Path("a.wav"), "a", "a", preutter=100.0, overlap=overlap)
+            placed = place_note(next(timed_notes([{"Length": "480", "Lyric": "a"}], 120.0)), entry)
+            resolve_overlaps([placed])
+            return phrase_start_envelope(placed).split(",")[1]
+
+        self.assertEqual([attack(value) for value in (70.0, 0.0, -20.0, 300.0)], ["70", "5", "5", "100"])
 
 
 class PlanTest(unittest.TestCase):

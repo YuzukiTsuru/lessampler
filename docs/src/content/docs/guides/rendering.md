@@ -15,7 +15,7 @@ lessampler <out.wav> <in.wav> <skip_ms> <length_ms>
 lessampler --plan plan.toml
 ```
 
-Wavtool mode does not load `lessampler.less`, so a broken analysis configuration cannot stop a UTAU host from concatenating. The host places each rendered note at `note_start - preutterance`, applies the UST envelope over the used segment, and mixes overlapping tails with a seek-back. It honours UST `Velocity`, `PreUtterance`/`VoiceOverlap`, `prefix.map` pitch folders, the oto cutoff, and velocity-dependent preutterance adjustment. The batch plan places segments on an absolute timeline and mixes once in `double`, avoiding repeated 16-bit read-modify-write passes.
+Wavtool mode does not load `lessampler.less`, so a broken analysis configuration cannot stop a UTAU host from concatenating. The host places each rendered note at `note_start - preutterance`, applies the UST envelope over the used segment, and mixes overlapping tails with a seek-back. A note after a rest that has no `Envelope` of its own fades in over its overlap, because CV samples often still hold the end of another vowel there. It honours UST `Velocity`, `PreUtterance`/`VoiceOverlap`, `prefix.map` pitch folders, the oto cutoff, and velocity-dependent preutterance adjustment. The batch plan places segments on an absolute timeline and mixes once in `double`, avoiding repeated 16-bit read-modify-write passes.
 
 The envelope is piecewise linear:
 

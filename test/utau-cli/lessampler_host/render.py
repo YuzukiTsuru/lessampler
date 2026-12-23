@@ -122,6 +122,12 @@ def place_notes(
     return placed, breaths, unknown
 
 
+def phrase_start_envelope(note: PlacedNote) -> str:
+    """Fade in over the overlap, which may still hold the sound recorded before the sample."""
+    attack = max(5.0, min(note.overlap_ms, note.preutterance_ms))
+    return DEFAULT_ENVELOPE.replace("0,5,", f"0,{attack:g},", 1)
+
+
 def worker_count(options: RenderOptions) -> int:
     return max(1, options.jobs if options.jobs is not None else os.cpu_count() or 1)
 
@@ -186,15 +192,16 @@ def render_notes(
             print(f"[warn] note {index} failed: {failure(results[index])}", file=sys.stderr)
             continue
         previous = placed[index - 1] if index > 0 else None
+        # A failed note leaves a hole, so nothing joins across it.
+        connected = last_rendered is not None and last_rendered is previous and is_adjacent(last_rendered, note)
         segments.append(
             PlanNote(
                 output,
                 timing.position_ms,
                 timing.length_ms,
                 timing.skip_ms,
-                note.note.fields.get("Envelope", DEFAULT_ENVELOPE),
-                # A failed note leaves a hole, so nothing joins across it.
-                connected=last_rendered is not None and last_rendered is previous and is_adjacent(last_rendered, note),
+                note.note.fields.get("Envelope") or (DEFAULT_ENVELOPE if connected else phrase_start_envelope(note)),
+                connected=connected,
                 pitch=note.note.midi,
             )
         )
