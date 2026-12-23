@@ -24,6 +24,9 @@ namespace lessampler {
         // 8 to 9 dB measured on singers (Titze and Sundberg 1992).
         constexpr double db_per_semitone = 0.4;
         constexpr double max_pitch_db = 3.5;
+        // Low notes give way less: the ear hears them softer already.
+        constexpr double low_db_per_semitone = 0.15;
+        constexpr double min_pitch_db = -1.5;
 
         constexpr double phrase_gap_ms = 120.0;
         constexpr double min_phrase_ms = 1500.0;
@@ -134,7 +137,9 @@ namespace lessampler {
             const double phrase_ms = phrase_end - phrase_start;
             for (std::size_t index = first; index < next; ++index) {
                 const auto &note = sung[index];
-                const double level = std::clamp(db_per_semitone * (note.pitch - middle), -max_pitch_db, max_pitch_db);
+                const double level = note.pitch >= middle
+                                             ? std::min(db_per_semitone * (note.pitch - middle), max_pitch_db)
+                                             : std::max(low_db_per_semitone * (note.pitch - middle), min_pitch_db);
                 const double end = index + 1 < next ? std::max(note.start, sung[index + 1].start) : phrase_end;
                 const auto from = static_cast<std::size_t>(note.start / hop_ms);
                 const auto to = std::min(static_cast<std::size_t>(end / hop_ms) + 1, curve.size());

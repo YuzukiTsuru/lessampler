@@ -57,7 +57,7 @@ Morph timing comes from `[style] morph_ms`. Zero means the start color moves lin
 
 A UST usually gives every note the same intensity, and note leveling evens out the recordings, so a render would have no dynamics at all. `lessampler --plan` and `--feature-plan` therefore shape the loudness of the song (`src/Assembly/PhraseDynamics.cpp`):
 
-- a higher note is louder, 0.4 dB per semitone from the middle pitch of the song and at most 3.5 dB;
+- a higher note is louder, 0.4 dB per semitone above the middle pitch of the song and at most 3.5 dB; a lower one is softer by 0.15 dB per semitone and at most 1.5 dB;
 - a phrase longer than 1.5 s starts 1.5 dB below its loudest point and ends 2.5 dB below it;
 - a note longer than 0.4 s swells by 1 dB and then falls to 1.5 dB below its start;
 - louder is also brighter: the voice above about 1.5 kHz moves by another 0.4 dB per dB.

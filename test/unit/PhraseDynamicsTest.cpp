@@ -30,13 +30,20 @@ namespace {
 int main() {
     {
         // The higher note is louder, by a bounded amount, and nothing steps.
-        const std::vector notes{note(0, 300, 60.0), note(300, 300, 67.0), note(600, 300, 100.0)};
+        const std::vector notes{note(0, 300, 60.0), note(300, 300, 60.0), note(600, 300, 67.0), note(900, 300, 100.0)};
         const auto curve = PhraseDynamics::Curve(notes);
-        CHECK(at(curve, 450) - at(curve, 150) > 2.0);
-        CHECK(at(curve, 750) - at(curve, 150) < 7.1);
+        CHECK(at(curve, 750) - at(curve, 450) > 2.0);
+        CHECK(at(curve, 1050) - at(curve, 450) < 4.5);
         for (std::size_t i = 1; i < curve.size(); ++i) {
             CHECK(std::abs(curve[i] - curve[i - 1]) < 0.6);
         }
+    }
+    {
+        // Low notes give way less than high notes stand out.
+        const std::vector notes{note(0, 300, 45.0), note(300, 600, 60.0), note(900, 300, 67.0)};
+        const auto curve = PhraseDynamics::Curve(notes);
+        CHECK(at(curve, 600) - at(curve, 150) < 3.0);
+        CHECK(at(curve, 1050) > at(curve, 600));
     }
     {
         // A phrase on one pitch rises and falls, and the song keeps its level.
