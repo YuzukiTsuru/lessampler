@@ -14,8 +14,8 @@ namespace {
     bool same_master_options(const MasterOptions &a, const MasterOptions &b) {
         return a.enabled == b.enabled &&
                a.highpass_hz == b.highpass_hz &&
-               a.low_shelf_hz == b.low_shelf_hz &&
-               a.low_shelf_db == b.low_shelf_db &&
+               a.body_max_db == b.body_max_db &&
+               a.body_target_db == b.body_target_db &&
                a.presence_hz == b.presence_hz &&
                a.presence_db == b.presence_db &&
                a.compressor_threshold_db == b.compressor_threshold_db &&

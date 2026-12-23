@@ -114,6 +114,10 @@ add_executable(MasterChainTest unit/MasterChainTest.cpp)
 target_link_libraries(MasterChainTest PRIVATE Audio)
 lessampler_add_test(MasterChainTest unit)
 
+add_executable(VoiceBodyTest unit/VoiceBodyTest.cpp)
+target_link_libraries(VoiceBodyTest PRIVATE Audio)
+lessampler_add_test(VoiceBodyTest unit)
+
 add_executable(GrowlShaperTest unit/GrowlShaperTest.cpp)
 target_link_libraries(GrowlShaperTest PRIVATE Audio Core)
 lessampler_add_test(GrowlShaperTest unit)

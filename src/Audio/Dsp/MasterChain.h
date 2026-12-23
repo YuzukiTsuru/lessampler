@@ -22,8 +22,9 @@ namespace lessampler {
     struct MasterOptions {
         bool enabled = true;
         double highpass_hz = 0.0;
-        double low_shelf_hz = 0.0;
-        double low_shelf_db = 0.0;
+        // Largest lift of a thin voice, and the alpha ratio it aims at.
+        double body_max_db = 0.0;
+        double body_target_db = 0.0;
         double presence_hz = 0.0;
         double presence_db = 0.0;
         double compressor_threshold_db = 0.0;

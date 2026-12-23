@@ -27,6 +27,9 @@ namespace lessampler {
 
         [[nodiscard]] double Process(double input);
 
+        // Power gain of the filter at a frequency.
+        [[nodiscard]] double PowerAt(int sample_rate, double frequency_hz) const;
+
     private:
         void SetCoefficients(double b0, double b1, double b2, double a0, double a1, double a2);
 
