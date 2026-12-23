@@ -25,7 +25,7 @@ You can find the alpha version at [Release](https://github.com/YuzukiTsuru/lessa
 - Global Transform Control
   - [x] Precise Pitch Shift and Time Stretch
   - [x] FFT Size, Samples Number, Estimation Floor and so on
-  - [x] Automatic breath, vibrato, and portamento (sample or synthesized breath)
+  - [x] Automatic vibrato and portamento
   - [x] Voice color presets (clear, cry, growl) with per-note start-to-end morph
   - [ ] Support timbre gender change
 - Multiple Interactive Interfaces
@@ -95,7 +95,7 @@ python3 test/utau-cli/render_ust.py \
   --polish
 ```
 
-`--feature` selects feature-level neural assembly instead; `--polish` runs whole-song resynthesis after the wavtool. `--master` selects the final tone/level preset (`none`, `natural`, `warm` (default), or `power`), applied after assembly and after any neural pass. Automatic breath, vibrato, and portamento are on by default and only fill gaps; `--expression`, `--auto-*`, and `--no-auto-*` control them. Voice color is read from UST `Flags` (`C`/`Y`/`G`, with `>` for a start-to-end morph) or from `[style]` in the voicebank config. The wavtool mode is selected by the classic 15-argument UTAU form or by `--plan`; the protocol, plan format, placement geometry, and remaining limitations are in [docs/src/content/docs/guides/rendering.md](docs/src/content/docs/guides/rendering.md).
+`--feature` selects feature-level neural assembly instead; `--polish` runs whole-song resynthesis after the wavtool. `--master` selects the final tone/level preset (`none`, `natural`, `warm` (default), or `power`), applied after assembly and after any neural pass. Automatic vibrato and portamento are on by default and only fill gaps; `--expression`, `--auto-*`, and `--no-auto-*` control them. Voice color is read from UST `Flags` (`C`/`Y`/`G`, with `>` for a start-to-end morph) or from `[style]` in the voicebank config. The wavtool mode is selected by the classic 15-argument UTAU form or by `--plan`; the protocol, plan format, placement geometry, and remaining limitations are in [docs/src/content/docs/guides/rendering.md](docs/src/content/docs/guides/rendering.md).
 
 ## Documentation
 

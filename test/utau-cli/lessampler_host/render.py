@@ -13,7 +13,6 @@ from pathlib import Path
 
 from .breath import (
     BREATH_ENVELOPE,
-    auto_breath_slots,
     breath_alias,
     breath_vowel,
     find_breath_entry,
@@ -50,7 +49,6 @@ class RenderOptions:
     join: str = "smooth"
     dynamics: float = 1.0
     expression: Path | None = None
-    auto_breath: bool | None = None
     auto_vibrato: bool | None = None
     auto_portamento: bool | None = None
     # Resampler processes to run at once; None uses every CPU.
@@ -75,7 +73,7 @@ def run_tool(command: list[str]) -> subprocess.CompletedProcess[str]:
 
 def load_options_expression(options: RenderOptions) -> Expression:
     expression = load_expression(options.expression)
-    for name in ("breath", "vibrato", "portamento"):
+    for name in ("vibrato", "portamento"):
         override = getattr(options, f"auto_{name}")
         if override is not None:
             expression[name]["enabled"] = override
@@ -217,7 +215,7 @@ def render_breaths(
     level = float(breath_options["level"])
     segments: list[PlanNote | None] = []
     for breath in breaths:
-        # Stop before the consonant of the next note, as automatic breaths do.
+        # Stop before the consonant of the next note.
         following_ms = min(
             (note.start_ms - note.preutterance_ms for note in placed if note.start_ms >= breath.end_ms - ADJACENT_MS),
             default=breath.end_ms,
@@ -242,37 +240,6 @@ def render_breaths(
             )
         )
 
-    sung = [note for note in placed if not is_breath_lyric(note.note.lyric)]
-    # No automatic breath where the song already has one or asks for silence.
-    explicit = [
-        *breaths,
-        *(note.note for note in placed if is_breath_lyric(note.note.lyric)),
-        *(note for note in timed_notes(notes, tempo) if is_silence_lyric(note.lyric)),
-    ]
-    # A song with breath notes of its own has them where its author wants them.
-    written = any(is_breath_lyric(note.lyric) for note in explicit)
-    slots = [] if written and options.auto_breath is not True else auto_breath_slots(sung, explicit, breath_options)
-    for slot in slots:
-        following = sung[slot.index].note
-        vowel = breath_vowel(following.lyric)
-        if vowel is None and slot.index > 0:
-            vowel = breath_vowel(sung[slot.index - 1].note.lyric)
-        segments.append(
-            make_breath_segment(
-                options.lessampler,
-                work,
-                f"breath-auto-{slot.index:04d}",
-                find_breath_entry(bank.entries, vowel, following.midi, bank.prefix_map),
-                bank.sample_rate,
-                slot.start_ms,
-                slot.duration_ms,
-                following.midi,
-                tempo,
-                level * 100.0,
-                len(notes) + slot.index,
-                BREATH_ENVELOPE,
-            )
-        )
     return [segment for segment in segments if segment is not None]
 
 

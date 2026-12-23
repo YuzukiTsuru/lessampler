@@ -78,7 +78,7 @@ python3 test/utau-cli/render_ust.py \
 
 Body is measured, not fixed. The chain compares the energy from 1 to 5 kHz with the energy below 1 kHz in the loud parts of the whole song, and lifts everything below about 700 Hz until the difference reaches -3 dB (`warm`, at most 6 dB of lift) or -4 dB (`power`, at most 9 dB). A voice that is already full enough is left alone. The recordings decide how thin a voice is: a bright microphone, or notes sung well above the recorded pitch, leave little energy in the lowest harmonics.
 
-`--expression <file.toml>` configures automatic breath, vibrato, and portamento. `--auto-breath`/`--auto-vibrato`/`--auto-portamento` and their `--no-...` forms override the file or built-in defaults. The features only fill gaps: an explicit UST `VBR`, `PBS`/`PBW`/`PBY`, or breath marker always wins. Voice color travels in UST `Flags` through `[style]` in `lessampler.less` or `<voicebank>/lessvoice.less`; see [Expression and voice color](expression.md).
+`--expression <file.toml>` configures automatic vibrato and portamento and the breath level. `--auto-vibrato`/`--auto-portamento` and their `--no-...` forms override the file or built-in defaults. The features only fill gaps: an explicit UST `VBR`, `PBS`/`PBW`/`PBY`, or breath marker always wins. Voice color travels in UST `Flags` through `[style]` in `lessampler.less` or `<voicebank>/lessvoice.less`; see [Expression and voice color](expression.md).
 
 `lessampler --f0 <in.wav> <out.csv>` exports the selected F0 estimator's track as `time_ms,f0_hz` for external analysis; `[f0] estimator` and `[audio_model] backend` control which estimator `auto` resolves to.
 

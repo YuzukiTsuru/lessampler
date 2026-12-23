@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utau-cli"))
 
 from lessampler_host import breath, expression, pitch, plan, ust  # noqa: E402
 from lessampler_host.oto import OtoEntry  # noqa: E402
-from lessampler_host.placement import PlacedNote  # noqa: E402
 
 
 class EffectiveVbrTest(unittest.TestCase):
@@ -199,6 +198,8 @@ class BreathTest(unittest.TestCase):
         requested = breath.find_breath_entry(entries, None, 60, {}, "a R吐")
         self.assertIsNotNone(requested)
         self.assertEqual(requested.base, "a R吐")
+        # "・ あ" is a vowel with a hard attack, not a breath.
+        self.assertIsNone(breath.find_breath_entry([entry("・ あ", 57)], "a", 60, {}))
 
     def test_synth_breath_is_deterministic_and_bounded(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -292,31 +293,7 @@ class BreathTest(unittest.TestCase):
             self.assertEqual(calls[0][9], "-290.000")
 
 
-class AutoBreathSlotTest(unittest.TestCase):
-    @staticmethod
-    def note(start: float, duration: float) -> PlacedNote:
-        timed = ust.TimedNote(0, {}, "あ", 60, start, duration)
-        placed = PlacedNote(timed, OtoEntry(Path("a.wav"), "あ", "あ"))
-        placed.preutterance_ms = 100.0
-        return placed
-
-    def test_phrase_gap_gets_one_breath(self) -> None:
-        notes = [self.note(0.0, 1000.0), self.note(1500.0, 1000.0)]
-        slots = breath.auto_breath_slots(notes, [], expression.default_expression()["breath"])
-        self.assertEqual(len(slots), 1)
-        self.assertEqual(slots[0].index, 1)
-        self.assertAlmostEqual(slots[0].duration_ms, 300.0)
-        self.assertAlmostEqual(slots[0].start_ms, 1080.0)
-
-    def test_small_gap_is_ignored(self) -> None:
-        notes = [self.note(0.0, 1000.0), self.note(1100.0, 1000.0)]
-        self.assertEqual(breath.auto_breath_slots(notes, [], expression.default_expression()["breath"]), [])
-
-    def test_explicit_breath_suppresses_auto(self) -> None:
-        notes = [self.note(0.0, 1000.0), self.note(1500.0, 1000.0)]
-        events = [ust.TimedNote(0, {}, "x", 60, 1200.0, 200.0)]
-        self.assertEqual(breath.auto_breath_slots(notes, events, expression.default_expression()["breath"]), [])
-
+class FollowVoiceTest(unittest.TestCase):
     def test_breath_alias_follows_the_voice(self) -> None:
         sung = ust.TimedNote(0, {"VBR": "0"}, "a あ", 64, 0.0, 1000.0)
         written = ust.TimedNote(1, {"PBS": "-39;-70", "PBW": "33,75", "Intensity": "80"}, "a R吐", 71, 1000.0, 286.0)
@@ -326,12 +303,6 @@ class AutoBreathSlotTest(unittest.TestCase):
         curve = pitch.SongPitch([sung, exhale])
         for time_ms in (900.0, 960.0, 1000.0, 1100.0, 1280.0):
             self.assertAlmostEqual(curve.value(1, time_ms), 640.0)
-
-    def test_disabled_breath(self) -> None:
-        notes = [self.note(0.0, 1000.0), self.note(1500.0, 1000.0)]
-        options = expression.default_expression()["breath"]
-        options["enabled"] = False
-        self.assertEqual(breath.auto_breath_slots(notes, [], options), [])
 
 
 class ExpressionFileTest(unittest.TestCase):

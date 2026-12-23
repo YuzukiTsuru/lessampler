@@ -28,11 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="phrase dynamics from 0 (off) to 1: louder high notes, phrase arches, "
                              "swells on long notes (default: 1)")
     parser.add_argument("--expression", type=Path, default=None,
-                        help="optional expression.toml for automatic breath/vibrato/portamento")
-    parser.add_argument("--auto-breath", dest="auto_breath", action="store_true", default=None,
-                        help="insert breath segments into phrase gaps (default: on)")
-    parser.add_argument("--no-auto-breath", dest="auto_breath", action="store_false",
-                        help="disable automatic breath insertion")
+                        help="optional expression.toml for breath level and automatic vibrato/portamento")
     parser.add_argument("--auto-vibrato", dest="auto_vibrato", action="store_true", default=None,
                         help="synthesize vibrato for plain long notes (default: on)")
     parser.add_argument("--no-auto-vibrato", dest="auto_vibrato", action="store_false",

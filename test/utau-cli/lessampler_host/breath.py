@@ -1,4 +1,4 @@
-"""Breath segments: explicit breath lyrics, phrase gaps, and a noise fallback."""
+"""Breath segments: the breath lyrics of a song and a noise fallback."""
 from __future__ import annotations
 
 import math
@@ -7,12 +7,10 @@ import struct
 import subprocess
 import sys
 import wave
-from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 
 from .oto import OtoEntry, closest_pitch_entry, probe_wav, select_entry, strip_pitch
-from .placement import PlacedNote
 from .plan import PlanNote
 from .ust import TimedNote, midi_to_name
 
@@ -55,15 +53,6 @@ KANA_VOWELS = {
     for row, vowels in _KANA_ROWS
     for kana, vowel in zip(row, vowels)
 }
-
-
-@dataclass(frozen=True)
-class BreathSlot:
-    """A free phrase gap. index is the placed note that follows it."""
-
-    index: int
-    start_ms: float
-    duration_ms: float
 
 
 def is_breath_lyric(lyric: str) -> bool:
@@ -147,7 +136,8 @@ def find_breath_entry(
         if entry is not None:
             return entry
 
-    for token in (*BREATH_ALIAS_TOKENS, "・", "breath"):
+    # Not "・": in many voicebanks "・ あ" is a vowel with a hard attack.
+    for token in (*BREATH_ALIAS_TOKENS, "breath"):
         matches = [
             entry
             for entry in entries
@@ -251,29 +241,3 @@ def make_breath_segment(
     output = temporary / f"{name}-synth.wav"
     synthesize_breath(output, sample_rate, duration_ms, seed, 0.5 * volume_percent / 100.0)
     return PlanNote(output, position_ms, duration_ms, envelope=envelope)
-
-
-def auto_breath_slots(
-    notes: Sequence[PlacedNote],
-    breaths: Sequence[TimedNote],
-    options: dict[str, object],
-) -> list[BreathSlot]:
-    """Plan one breath per phrase gap, skipping gaps with explicit breaths."""
-    if not bool(options.get("enabled", True)):
-        return []
-    min_gap = float(options.get("min_gap_ms", 180.0))
-    max_breath = float(options.get("max_ms", 600.0))
-    slots: list[BreathSlot] = []
-    previous_end = 0.0
-    for index, note in enumerate(notes):
-        gap_ms = note.start_ms - previous_end
-        if gap_ms >= min_gap and not any(
-            breath.end_ms > previous_end + 1e-4 and breath.start_ms < note.start_ms - 1e-4 for breath in breaths
-        ):
-            end_ms = note.start_ms - note.preutterance_ms - 20.0
-            available = end_ms - (previous_end + 10.0)
-            if available >= 60.0:
-                duration_ms = min(gap_ms * 0.6, max_breath, available)
-                slots.append(BreathSlot(index, end_ms - duration_ms, duration_ms))
-        previous_end = note.end_ms
-    return slots
