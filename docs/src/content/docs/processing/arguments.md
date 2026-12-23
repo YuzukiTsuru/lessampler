@@ -104,7 +104,7 @@ An oto entry is
 sample.wav=alias,offset,consonant,cutoff,preutterance,overlap
 ```
 
-All numeric fields are milliseconds. A negative cutoff is measured from the end of the sample. `prefix.map` maps a note name to a folder prefix, for example `A3<TAB><TAB>A3低`; the host prefers entries in that folder or whose alias carries the matching pitch tag. Any other suffix, such as `F` for a falsetto, is appended to the lyric first, as in UTAU. An entry without an alias is named after its file, and a VCV lyric falls back to the CV entry (`a か` to `か`) when the voicebank has no transition.
+All numeric fields are milliseconds. A negative cutoff is measured from the end of the sample. `prefix.map` maps a note name to a folder prefix, for example `A3<TAB><TAB>A3低`; the host prefers entries in that folder or whose alias carries the matching pitch tag. Any other suffix, such as `F` for a falsetto, is appended to the lyric first, as in UTAU. An entry without an alias is named after its file, an entry whose sample is missing is skipped, and a VCV lyric falls back to the CV entry (`a か` to `か`) when the voicebank has no transition.
 
 ```mermaid
 flowchart TD

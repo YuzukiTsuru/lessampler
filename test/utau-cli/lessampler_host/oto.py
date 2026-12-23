@@ -64,10 +64,14 @@ def parse_oto(voicebank: Path) -> list[OtoEntry]:
                 overlap = float(fields[5]) if len(fields) > 5 and fields[5] else 0.0
             except ValueError:
                 continue
+            wav = oto.parent / wav_name.strip()
+            # Old banks list samples they do not have; another alias can sing instead.
+            if not wav.is_file():
+                continue
             base, pitch_tag = strip_pitch(alias)
             entries.append(
                 OtoEntry(
-                    wav=oto.parent / wav_name.strip(),
+                    wav=wav,
                     alias=alias,
                     base=base,
                     pitch_tag=pitch_tag,

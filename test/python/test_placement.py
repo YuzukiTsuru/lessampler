@@ -103,6 +103,7 @@ class OtoTest(unittest.TestCase):
             for folder in ("A3", "A4"):
                 (bank / folder).mkdir()
                 (bank / folder / "oto.ini").write_text(f"a.wav=- a{folder},10,20,-30,40,5\n", encoding="utf-8")
+                (bank / folder / "a.wav").touch()
             entries = parse_oto(bank)
         self.assertEqual(len(entries), 2)
         self.assertEqual((entries[0].offset, entries[0].cutoff, entries[0].overlap), (10.0, -30.0, 5.0))
@@ -113,9 +114,11 @@ class OtoTest(unittest.TestCase):
 
     def test_empty_alias_takes_the_file_name(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            (Path(temporary) / "oto.ini").write_text("か.wav=,0,20,30,0,0\n", encoding="utf-8")
+            (Path(temporary) / "oto.ini").write_text("か.wav=,0,20,30,0,0\nき.wav=,0,20,30,0,0\n", encoding="utf-8")
+            (Path(temporary) / "か.wav").touch()
             entries = parse_oto(Path(temporary))
-        self.assertEqual(entries[0].alias, "か")
+        # The sample of "き" does not exist.
+        self.assertEqual([entry.alias for entry in entries], ["か"])
         # A VCV score sings on a CV voicebank.
         self.assertIs(select_entry(entries, "a か", 60, {}), entries[0])
 
