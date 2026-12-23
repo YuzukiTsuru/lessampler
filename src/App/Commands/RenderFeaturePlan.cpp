@@ -12,6 +12,7 @@
 
 #include <filesystem>
 
+#include "Assembly/PhraseDynamics.h"
 #include "Audio/Dsp/MasterChain.h"
 #include "Audio/WavFile.h"
 #include "Core/Log.h"
@@ -30,6 +31,7 @@ namespace lessampler {
         const int sample_rate = plan.sample_rate > 0 ? plan.sample_rate : 44100;
         auto result = RenderTimeline(plan.notes, sample_rate, plan.peak_normalize, plan.smooth_joins, configure);
         LOG_INFO << timer.GetTimer("Feature assembly: ");
+        PhraseDynamics::Process(result.samples, result.sample_rate, 1, plan.notes, plan.dynamics);
         MasterChain::Process(result.samples, result.sample_rate, 1, CreateMasterOptions(plan.master));
         WavFile::WriteMono(plan.output, result.samples, result.sample_rate);
         LOG_OK << "Feature assembly written to " + plan.output.string();

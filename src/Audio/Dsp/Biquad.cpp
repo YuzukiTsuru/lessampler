@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <numbers>
 
 namespace lessampler {
@@ -101,6 +102,11 @@ namespace lessampler {
         z1_ = b1_ * input - a1_ * output + z2_;
         z2_ = b2_ * input - a2_ * output;
         return output;
+    }
+
+    double Biquad::PowerAt(int sample_rate, double frequency_hz) const {
+        const auto z = std::polar(1.0, -2.0 * std::numbers::pi * frequency_hz / static_cast<double>(sample_rate));
+        return std::norm((b0_ + z * (b1_ + z * b2_)) / (1.0 + z * (a1_ + z * a2_)));
     }
 
 }// namespace lessampler

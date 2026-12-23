@@ -112,7 +112,7 @@ Old `lessampler.fex` files, both TOML and legacy INI, are migrated automatically
 
 A voicebank can override the global config with `<voicebank>/lessvoice.less`; `ConfigResolver` caches the result per directory.
 
-`[style]` sets the default voice color. A note can override it with UST `Flags` (`C`, `Y`, `G`, and `>` for a start-to-end morph). Voice style is synthesis-only and is excluded from the analysis fingerprint, so changing it does not rebuild a model cache. The flag grammar and the automatic breath/vibrato/portamento settings are in [Expression and voice color](../guides/expression.md).
+`[style]` sets the default voice color. A note can override it with UST `Flags` (`C`, `Y`, `G`, and `>` for a start-to-end morph). Voice style is synthesis-only and is excluded from the analysis fingerprint, so changing it does not rebuild a model cache. The flag grammar and the automatic vibrato/portamento settings are in [Expression and voice color](../guides/expression.md).
 
 ## Model caches
 

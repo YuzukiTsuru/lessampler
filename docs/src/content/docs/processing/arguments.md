@@ -81,7 +81,7 @@ The parser throws when the offset and last-unused section exceed the sample, whe
 
 | Field | Use |
 | --- | --- |
-| `Tempo` | BPM; default 120 |
+| `Tempo` | BPM; default 120. On a note it changes the tempo from that note on |
 | `Length` | note length in ticks; 480 ticks per quarter |
 | `Lyric` | `R` is a rest; `x` is silence unless the voicebank has that alias; `息`, `吸`, `吐`, `・`, `breath`, and `R息`/`R吐` alias lyrics are breath markers handled by the host |
 | `NoteNum` | MIDI note number |
@@ -94,7 +94,7 @@ The parser throws when the offset and last-unused section exceed the sample, whe
 | `Envelope` | UST envelope string; default `0,5,35,0,100,100,0,%,0,10,100` |
 | `PBS` / `PBW` / `PBY` | pitch start, widths and values; also suppresses automatic vibrato and portamento |
 
-`test/utau-cli/render_ust.py` adds automatic vibrato to plain long notes, automatic portamento to adjacent notes, and automatic breath into phrase gaps. It only fills gaps: explicit `VBR`, pitch curves, and breath notes take precedence. See [Expression and voice color](../guides/expression.md).
+`test/utau-cli/render_ust.py` adds automatic vibrato to plain long notes and automatic portamento to adjacent notes. It only fills gaps: explicit `VBR`, pitch curves, and breath notes take precedence. See [Expression and voice color](../guides/expression.md).
 
 ## oto.ini and prefix.map
 
@@ -104,7 +104,7 @@ An oto entry is
 sample.wav=alias,offset,consonant,cutoff,preutterance,overlap
 ```
 
-All numeric fields are milliseconds. A negative cutoff is measured from the end of the sample. `prefix.map` maps a note name to a folder prefix, for example `A3<TAB><TAB>A3低`; the host prefers entries in that folder or whose alias carries the matching pitch tag.
+All numeric fields are milliseconds. A negative cutoff is measured from the end of the sample. `prefix.map` maps a note name to a folder prefix, for example `A3<TAB><TAB>A3低`; the host prefers entries in that folder or whose alias carries the matching pitch tag. Any other suffix, such as `F` for a falsetto, is appended to the lyric first, as in UTAU. An entry without an alias is named after its file, an entry whose sample is missing is skipped, and a VCV lyric falls back to the CV entry (`a か` to `か`) when the voicebank has no transition.
 
 ```mermaid
 flowchart TD
@@ -117,6 +117,8 @@ flowchart TD
     E --> G["prefer matching folder or pitch tag"]
     G --> H["closest folder pitch"]
 ```
+
+A song without any VCV lyric gets its transitions from the previous vowel (`か` after `な` becomes `a か`) when the voicebank has them. `-`, `ー` and `+` hold the previous vowel, `づ`/`ず`, `ぢ`/`じ` and `を`/`お` stand in for each other, and a pitch tag the voicebank does not know is dropped (`a かA3` to `a か`).
 
 A leading `?` disables `prefix.map` for that note. When two candidates survive, the closest pitch folder to the note wins; entries without a pitch tag are considered last.
 

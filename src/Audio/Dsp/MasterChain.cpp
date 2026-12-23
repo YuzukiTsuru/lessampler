@@ -21,6 +21,7 @@
 #include "Audio/Dsp/Compressor.h"
 #include "Audio/Dsp/Limiter.h"
 #include "Audio/Dsp/Saturator.h"
+#include "Audio/Dsp/VoiceBody.h"
 
 namespace lessampler {
 
@@ -36,23 +37,24 @@ namespace lessampler {
                 return options;
             case MasterPresetKind::warm:
                 options.highpass_hz = 40.0;
-                options.low_shelf_hz = 180.0;
-                options.low_shelf_db = 1.5;
+                options.body_max_db = 6.0;
+                options.body_target_db = -3.0;
                 options.presence_hz = 3000.0;
                 options.presence_db = 1.0;
                 options.compressor_threshold_db = -18.0;
-                options.compressor_ratio = 2.0;
+                // The notes are already level; more would undo the phrase dynamics.
+                options.compressor_ratio = 1.3;
                 options.compressor_attack_ms = 10.0;
                 options.compressor_release_ms = 120.0;
-                options.compressor_makeup_db = 3.0;
+                options.compressor_makeup_db = 1.0;
                 options.saturation = 0.10;
                 options.target_rms_db = -18.0;
                 options.ceiling_db = -1.0;
                 return options;
             case MasterPresetKind::power:
                 options.highpass_hz = 40.0;
-                options.low_shelf_hz = 160.0;
-                options.low_shelf_db = 2.0;
+                options.body_max_db = 9.0;
+                options.body_target_db = -4.0;
                 options.presence_hz = 3200.0;
                 options.presence_db = 1.5;
                 options.compressor_threshold_db = -20.0;
@@ -99,18 +101,13 @@ namespace lessampler {
             return;
         }
 
-        const bool has_tone = options.highpass_hz > 0.0 || std::abs(options.low_shelf_db) > 1e-9 ||
-                              std::abs(options.presence_db) > 1e-9;
+        const bool has_tone = options.highpass_hz > 0.0 || std::abs(options.presence_db) > 1e-9;
         if (has_tone) {
             std::vector<Biquad> highpass(channel_count);
-            std::vector<Biquad> low_shelf(channel_count);
             std::vector<Biquad> presence(channel_count);
             for (std::size_t channel = 0; channel < channel_count; ++channel) {
                 if (options.highpass_hz > 0.0) {
                     highpass[channel].SetHighPass(sample_rate, options.highpass_hz);
-                }
-                if (std::abs(options.low_shelf_db) > 1e-9) {
-                    low_shelf[channel].SetLowShelf(sample_rate, options.low_shelf_hz, options.low_shelf_db);
                 }
                 if (std::abs(options.presence_db) > 1e-9) {
                     presence[channel].SetPeaking(sample_rate, options.presence_hz, options.presence_db, 0.9);
@@ -123,15 +120,17 @@ namespace lessampler {
                     if (options.highpass_hz > 0.0) {
                         value = highpass[channel].Process(value);
                     }
-                    if (std::abs(options.low_shelf_db) > 1e-9) {
-                        value = low_shelf[channel].Process(value);
-                    }
                     if (std::abs(options.presence_db) > 1e-9) {
                         value = presence[channel].Process(value);
                     }
                     interleaved[index] = value;
                 }
             }
+        }
+
+        // After the presence peak, so its brightness is counted.
+        if (options.body_max_db > 0.0) {
+            VoiceBody::Process(interleaved, sample_rate, channels, options.body_target_db, options.body_max_db);
         }
 
         if (options.compressor_ratio > 1.0) {

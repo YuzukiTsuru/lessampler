@@ -19,6 +19,7 @@
 #include <toml++/toml.hpp>
 
 #include "Assembly/Mixer.h"
+#include "Assembly/PhraseDynamics.h"
 #include "Audio/Dsp/MasterChain.h"
 #include "Audio/WavFile.h"
 #include "Core/Error.h"
@@ -121,6 +122,11 @@ namespace lessampler {
             plan.smooth_joins = *value == "smooth";
         }
 
+        plan.dynamics = optional_double(table, "dynamics", 0.0, "wavtool plan");
+        if (plan.dynamics < 0.0 || plan.dynamics > 1.0) {
+            throw parameter_error("wavtool plan dynamics must be between 0 and 1");
+        }
+
         const auto *notes = table["notes"].as_array();
         if (notes == nullptr) {
             throw parameter_error("wavtool plan is missing the [[notes]] array");
@@ -153,6 +159,9 @@ namespace lessampler {
                     throw parameter_error("wavtool plan note field 'connected' must be a boolean");
                 }
                 entry.connected = *value;
+            }
+            if (note->contains("pitch")) {
+                entry.pitch = required_double(*note, "pitch", "wavtool plan note");
             }
             plan.notes.push_back(std::move(entry));
         }
@@ -206,6 +215,7 @@ namespace lessampler {
             }
         }
 
+        PhraseDynamics::Process(output.samples, output.sample_rate, output.channels, plan.notes, plan.dynamics);
         MasterChain::Process(output.samples, output.sample_rate, output.channels,
                              CreateMasterOptions(plan.master));
         Mixer::Write(output, plan.output, plan.peak_normalize);

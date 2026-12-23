@@ -16,9 +16,6 @@ def default_expression() -> dict[str, dict[str, object]]:
     """Automatic expression defaults. Every feature only fills a gap."""
     return {
         "breath": {
-            "enabled": True,
-            "min_gap_ms": 180.0,
-            "max_ms": 600.0,
             "level": 0.15,
         },
         "vibrato": {
@@ -68,8 +65,6 @@ def load_expression(path: Path | None) -> dict[str, dict[str, object]]:
                 except (TypeError, ValueError):
                     continue
 
-    expression["breath"]["min_gap_ms"] = max(0.0, float(expression["breath"]["min_gap_ms"]))
-    expression["breath"]["max_ms"] = max(1.0, float(expression["breath"]["max_ms"]))
     expression["breath"]["level"] = max(0.0, min(1.0, float(expression["breath"]["level"])))
     vibrato = expression["vibrato"]
     vibrato["min_duration_ms"] = max(0.0, float(vibrato["min_duration_ms"]))

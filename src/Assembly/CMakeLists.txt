@@ -5,6 +5,8 @@ add_library(Assembly
         JoinPlanner.h
         Mixer.cpp
         Mixer.h
+        PhraseDynamics.cpp
+        PhraseDynamics.h
         Timeline.h
 )
 target_link_libraries(Assembly PUBLIC

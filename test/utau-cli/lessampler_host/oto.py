@@ -54,7 +54,8 @@ def parse_oto(voicebank: Path) -> list[OtoEntry]:
             fields = rest.split(",")
             if len(fields) < 2:
                 continue
-            alias = fields[0].strip()
+            # UTAU names an entry without an alias after its file.
+            alias = fields[0].strip() or Path(wav_name.strip()).stem
             try:
                 offset = float(fields[1])
                 consonant = float(fields[2]) if len(fields) > 2 and fields[2] else 0.0
@@ -63,10 +64,14 @@ def parse_oto(voicebank: Path) -> list[OtoEntry]:
                 overlap = float(fields[5]) if len(fields) > 5 and fields[5] else 0.0
             except ValueError:
                 continue
+            wav = oto.parent / wav_name.strip()
+            # Old banks list samples they do not have; another alias can sing instead.
+            if not wav.is_file():
+                continue
             base, pitch_tag = strip_pitch(alias)
             entries.append(
                 OtoEntry(
-                    wav=oto.parent / wav_name.strip(),
+                    wav=wav,
                     alias=alias,
                     base=base,
                     pitch_tag=pitch_tag,
@@ -118,6 +123,15 @@ def prefix_matches(entry: OtoEntry, prefix: str | None) -> bool:
     return entry.folder.startswith(prefix)
 
 
+def find_alias(entries: list[OtoEntry], lyric: str, suffix: str | None) -> list[OtoEntry]:
+    """Entries named `lyric`, or first `lyric` plus the prefix.map suffix, as UTAU looks them up."""
+    if suffix:
+        matches = [entry for entry in entries if entry.alias == lyric + suffix]
+        if matches:
+            return matches
+    return [entry for entry in entries if lyric_matches(entry, lyric)]
+
+
 def closest_pitch_entry(entries: list[OtoEntry], midi: int) -> OtoEntry | None:
     if not entries:
         return None
@@ -134,14 +148,17 @@ def select_entry(
     prefix_map: dict[str, str],
 ) -> OtoEntry | None:
     search_lyric = lyric[1:] if lyric.startswith("?") else lyric
-    matches = [entry for entry in entries if lyric_matches(entry, search_lyric)]
+    prefix = None if lyric.startswith("?") else prefix_map.get(midi_to_name(midi))
+    matches = find_alias(entries, search_lyric, prefix)
     if not matches:
         # UTAU can omit the VCV prefix when a note inherits it from context.
         matches = [entry for entry in entries if vcv_matches(entry, search_lyric)]
+    if not matches and " " in search_lyric:
+        # A VCV score on a CV voicebank: "a か" is sung with "か".
+        matches = find_alias(entries, search_lyric.split()[-1], prefix)
     if not matches:
         return None
 
-    prefix = None if lyric.startswith("?") else prefix_map.get(midi_to_name(midi))
     preferred = [entry for entry in matches if prefix_matches(entry, prefix)]
     if preferred:
         matches = preferred

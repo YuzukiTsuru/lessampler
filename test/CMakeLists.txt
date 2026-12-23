@@ -24,6 +24,10 @@ add_executable(JoinPlannerTest unit/JoinPlannerTest.cpp)
 target_link_libraries(JoinPlannerTest PRIVATE Assembly HostWavtool)
 lessampler_add_test(JoinPlannerTest unit)
 
+add_executable(PhraseDynamicsTest unit/PhraseDynamicsTest.cpp)
+target_link_libraries(PhraseDynamicsTest PRIVATE Assembly)
+lessampler_add_test(PhraseDynamicsTest unit)
+
 add_executable(PitchBendTest unit/PitchBendTest.cpp)
 target_link_libraries(PitchBendTest PRIVATE HostResampler)
 lessampler_add_test(PitchBendTest unit)
@@ -113,6 +117,10 @@ lessampler_add_test(MixerTest unit)
 add_executable(MasterChainTest unit/MasterChainTest.cpp)
 target_link_libraries(MasterChainTest PRIVATE Audio)
 lessampler_add_test(MasterChainTest unit)
+
+add_executable(VoiceBodyTest unit/VoiceBodyTest.cpp)
+target_link_libraries(VoiceBodyTest PRIVATE Audio)
+lessampler_add_test(VoiceBodyTest unit)
 
 add_executable(GrowlShaperTest unit/GrowlShaperTest.cpp)
 target_link_libraries(GrowlShaperTest PRIVATE Audio Core)

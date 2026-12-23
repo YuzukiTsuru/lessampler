@@ -105,6 +105,20 @@ int main() {
         CHECK(lead_in ? std::abs(raised) < 1.0 : raised > 6.0);
     }
 
+    // A CV sample swells into its vowel; its start is not a previous vowel.
+    auto swelling = tone(0.25, 0.7);
+    const auto ramp = static_cast<std::size_t>(0.16 * kRate);
+    for (std::size_t i = 0; i < ramp; ++i) {
+        swelling[i] *= std::pow(10.0, -1.5 * (1.0 - static_cast<double>(i) / static_cast<double>(ramp)));
+    }
+    const auto start_distance = [&] {
+        return decibels(SustainedLevel(std::span(swelling).first(ramp / 4), kRate) /
+                        SustainedLevel(std::span(swelling).subspan(ramp), kRate));
+    };
+    const double swell = start_distance();
+    LevelNote(swelling, kRate, 200.0, 1.0);
+    CHECK_NEAR(start_distance(), swell, 1.5);
+
     // A breathy vowel is still a vowel: more hiss than voice, and quiet.
     auto breathy = tone(0.5, 0.3);
     const auto whisper = breathy.size();

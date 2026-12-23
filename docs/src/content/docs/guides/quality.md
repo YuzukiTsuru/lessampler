@@ -128,7 +128,7 @@ python test/quality/check_artifacts.py --ust song.ust --voicebank path/to/bank r
 | `pitch` | voice away from the pitch of the UST |
 | `level` | a vowel at least 6 dB away from its neighbours |
 
-Use it on a `--master none` render. It needs numpy, prints the time and lyric of every fault, and exits with 1 when it finds any. It cannot judge the timbre of a voicebank or how expressive the singing is.
+Use it on a `--master none` render; a preset that changes the tone makes low hums and nasal onsets look too loud next to the recordings. It needs numpy, prints the time and lyric of every fault, and exits with 1 when it finds any. It cannot judge the timbre of a voicebank or how expressive the singing is.
 
 A `level` fault also allows for how quiet the recording itself is there, with 6 dB for the nasal `ん`, and a soft unvoiced breath in a rest is not reported.
 

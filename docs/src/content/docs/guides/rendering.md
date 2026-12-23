@@ -15,7 +15,7 @@ lessampler <out.wav> <in.wav> <skip_ms> <length_ms>
 lessampler --plan plan.toml
 ```
 
-Wavtool mode does not load `lessampler.less`, so a broken analysis configuration cannot stop a UTAU host from concatenating. The host places each rendered note at `note_start - preutterance`, applies the UST envelope over the used segment, and mixes overlapping tails with a seek-back. It honours UST `Velocity`, `PreUtterance`/`VoiceOverlap`, `prefix.map` pitch folders, the oto cutoff, and velocity-dependent preutterance adjustment. The batch plan places segments on an absolute timeline and mixes once in `double`, avoiding repeated 16-bit read-modify-write passes.
+Wavtool mode does not load `lessampler.less`, so a broken analysis configuration cannot stop a UTAU host from concatenating. The host places each rendered note at `note_start - preutterance`, applies the UST envelope over the used segment, and mixes overlapping tails with a seek-back. A note after a rest whose `Envelope` is missing or starts with the stock 5 ms of UTAU (`0,5,...`) fades in over its overlap, because CV samples often still hold the end of another vowel there. It honours UST `Velocity`, `PreUtterance`/`VoiceOverlap`, `prefix.map` pitch folders, the oto cutoff, and velocity-dependent preutterance adjustment. The batch plan places segments on an absolute timeline and mixes once in `double`, avoiding repeated 16-bit read-modify-write passes.
 
 The envelope is piecewise linear:
 
@@ -74,9 +74,11 @@ python3 test/utau-cli/render_ust.py \
 
 `--wavtool` overrides the concatenation binary and defaults to the `--lessampler` binary. `--polish` adds whole-song neural resynthesis and keeps the raw mix as `<output>-mix.wav`. `--feature` instead assembles per-note mel/F0 features and runs the vocoder once; it is mutually exclusive with `--polish`. Without either, the wavtool overlap is the final stage.
 
-`--master` selects the final tone and level preset: `none`, `natural` (limiter only), `warm` (default), or `power`. Names are case-insensitive and the preset factory validates them; an invalid `master` in a plan fails at parse time. The warm chain adds a 40 Hz high-pass, a low shelf, a presence peak, gentle compression, parallel saturation, and a -1 dBFS look-ahead limiter. Use `--master none` to compare against the old raw mix.
+`--master` selects the final tone and level preset: `none`, `natural` (limiter only), `warm` (default), or `power`. Names are case-insensitive and the preset factory validates them; an invalid `master` in a plan fails at parse time. The warm chain adds a 40 Hz high-pass, a presence peak, body for thin voices, gentle compression, parallel saturation, and a -1 dBFS look-ahead limiter. Use `--master none` to compare against the old raw mix.
 
-`--expression <file.toml>` configures automatic breath, vibrato, and portamento. `--auto-breath`/`--auto-vibrato`/`--auto-portamento` and their `--no-...` forms override the file or built-in defaults. The features only fill gaps: an explicit UST `VBR`, `PBS`/`PBW`/`PBY`, or breath marker always wins. Voice color travels in UST `Flags` through `[style]` in `lessampler.less` or `<voicebank>/lessvoice.less`; see [Expression and voice color](expression.md).
+Body is measured, not fixed. The chain compares the energy from 1 to 5 kHz with the energy below 1 kHz in the loud parts of the whole song, and lifts everything below about 700 Hz until the difference reaches -3 dB (`warm`, at most 6 dB of lift) or -4 dB (`power`, at most 9 dB). A voice that is already full enough is left alone. The recordings decide how thin a voice is: a bright microphone, or notes sung well above the recorded pitch, leave little energy in the lowest harmonics.
+
+`--expression <file.toml>` configures automatic vibrato and portamento and the breath level. `--auto-vibrato`/`--auto-portamento` and their `--no-...` forms override the file or built-in defaults. The features only fill gaps: an explicit UST `VBR`, `PBS`/`PBW`/`PBY`, or breath marker always wins. Voice color travels in UST `Flags` through `[style]` in `lessampler.less` or `<voicebank>/lessvoice.less`; see [Expression and voice color](expression.md).
 
 `lessampler --f0 <in.wav> <out.csv>` exports the selected F0 estimator's track as `time_ms,f0_hz` for external analysis; `[f0] estimator` and `[audio_model] backend` control which estimator `auto` resolves to.
 
@@ -88,5 +90,5 @@ python3 test/utau-cli/render_ust.py \
 - A fixed/consonant region longer than the wavtool segment is capped to keep at least 30 ms of vowel; the host prints a warning for each capped note.
 - Smooth joins cover adjacent notes of the UST host. The classic 15-argument protocol sees one note at a time and keeps the plain envelope overlap.
 - With `--feature`, a large downward leap can still dip at the join.
-- Note leveling brings every vowel to a common loudness, so dynamics come from UST `Intensity` and envelopes, not from the voicebank.
+- Note leveling brings every vowel to a common loudness, so dynamics come from [phrase dynamics](expression.md#phrase-dynamics), UST `Intensity` and envelopes, not from the voicebank.
 - Whole-song inference holds the full timeline in memory; very long songs need chunking and crossfading.

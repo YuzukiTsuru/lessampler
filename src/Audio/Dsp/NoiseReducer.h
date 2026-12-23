@@ -23,8 +23,9 @@ namespace lessampler {
      * The noise spectrum comes from the quietest frames of the sample, the
      * gain is the log-spectral amplitude estimator of Ephraim and Malah with a
      * decision-directed SNR. The strength follows the measured noise floor: a
-     * sample more than 40 dB above its noise, or without any quiet frame to
-     * measure, is returned unchanged.
+     * sample more than 40 dB above its noise is returned unchanged, and so is
+     * one without 0.3 s of steady noise to measure: its quietest frames are a
+     * consonant or the end of a vowel.
      */
     [[nodiscard]] std::vector<double> ReduceNoise(std::span<const double> samples, int sample_rate);
 

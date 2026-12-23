@@ -29,7 +29,8 @@ namespace lessampler {
      * at sustain_start_ms, both go to a common level, and the consonant lies in
      * between. A quiet vowel therefore does not lift its consonant. Slow level
      * changes inside the vowel are reduced, hissing consonants are kept below
-     * the vowels, and a breath after a vowel keeps its distance to it. A note
+     * the vowels, a quiet, unsteady head that only rises is the start of a CV
+     * sample and keeps its distance to the vowel, and a breath after a vowel keeps its distance to it. A note
      * without any voice only gets its peak set to 0.5 * volume. Clamps to
      * [-1, 1] and replaces non-finite samples with zero.
      */

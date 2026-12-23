@@ -11,9 +11,11 @@
 #include "Synthesis/World/WorldTransform.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <numbers>
 #include <utility>
 #include <vector>
 
@@ -29,6 +31,47 @@ namespace lessampler {
         double smooth_ramp(double value, double low, double high) {
             const double x = std::clamp((value - low) / (high - low), 0.0, 1.0);
             return x * x * (3.0 - 2.0 * x);
+        }
+
+        // What an octave down does to the envelope of a voice. A recording has
+        // nothing below its own pitch, so a lowered note lacks the strong low
+        // harmonics of a real low voice and keeps the brightness of the high
+        // one. Measured on samples recorded at F4 and sung at A3 against the
+        // same sounds recorded at A3: three quarters of the difference in the
+        // bass, and less than half in the treble, where voices vary more.
+        struct TimbrePoint {
+            double frequency;
+            double db;
+        };
+        constexpr std::array<TimbrePoint, 7> kOctaveDown{{{300.0, 11.0},
+                                                          {440.0, 9.0},
+                                                          {700.0, 0.0},
+                                                          {1250.0, -2.0},
+                                                          {2000.0, -2.5},
+                                                          {3200.0, -4.0},
+                                                          {5000.0, -5.0}}};
+
+        // Power gain exponent per bin: the gain is exp(octaves * exponent).
+        std::vector<double> octave_down_exponents(std::size_t bins, double bin_hz) {
+            std::vector<double> exponents(bins);
+            for (std::size_t j = 0; j < bins; ++j) {
+                const double frequency = static_cast<double>(j) * bin_hz;
+                double db = kOctaveDown.back().db;
+                if (frequency <= kOctaveDown.front().frequency) {
+                    db = kOctaveDown.front().db;
+                } else if (frequency < kOctaveDown.back().frequency) {
+                    std::size_t k = 1;
+                    while (frequency > kOctaveDown[k].frequency) {
+                        ++k;
+                    }
+                    const auto &low = kOctaveDown[k - 1];
+                    const auto &high = kOctaveDown[k];
+                    db = std::lerp(low.db, high.db,
+                                   std::log(frequency / low.frequency) / std::log(high.frequency / low.frequency));
+                }
+                exponents[j] = db * std::numbers::ln10 / 10.0;
+            }
+            return exponents;
         }
 
     }// namespace
@@ -107,6 +150,12 @@ namespace lessampler {
         const double voicing_gain = std::pow(10.0, voicing_db / 20.0);
         const double breathiness_gain = std::pow(10.0, breathiness_db / 20.0);
         const bool style_active = raised > 0.0 || noisy > 0.0;
+        const double bin_hz = source.fft_size > 0
+                                      ? static_cast<double>(source.fs) / static_cast<double>(source.fft_size)
+                                      : 0.0;
+        const auto octave_down = octave_down_exponents(w_length, bin_hz);
+        const std::size_t voice_bins =
+                bin_hz > 0.0 ? std::clamp<std::size_t>(static_cast<std::size_t>(1500.0 / bin_hz), 1, w_length) : 1;
         const double note_duration_ms = static_cast<double>(output_frames) * source.frame_period;
 
         for (std::size_t i = 0; i < output_frames; ++i) {
@@ -154,6 +203,23 @@ namespace lessampler {
             const auto next_ap = source.aperiodicity[sp_next_index];
             for (std::size_t j = 0; j < w_length; ++j) {
                 output_ap[j] = current_ap[j] * (1.0 - sp_fraction) + next_ap[j] * sp_fraction;
+            }
+
+            // Follow the pitch of this moment, so glides change the timbre
+            // smoothly. Consonants without voice keep their sound.
+            const double lowered = target.f0[i] > 0.0 && source_mean_f0 > 0.0
+                                           ? std::clamp(std::log2(source_mean_f0 / target.f0[i]), 0.0, 1.0)
+                                           : 0.0;
+            if (lowered > 0.0) {
+                double noise = 0.0;
+                for (std::size_t j = 0; j < voice_bins; ++j) {
+                    noise += output_ap[j];
+                }
+                const double voice = std::clamp(1.0 - noise / static_cast<double>(voice_bins), 0.0, 1.0);
+                const double amount = lowered * smooth_ramp(voice, 0.1, 0.6);
+                for (std::size_t j = 0; j < w_length; ++j) {
+                    output_row[j] *= std::exp(amount * octave_down[j]);
+                }
             }
 
             // Clear and cry are spectral voice colors layered on top of the

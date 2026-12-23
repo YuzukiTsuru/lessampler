@@ -19,6 +19,8 @@ add_library(Audio
         Dsp/NoiseReducer.h
         Dsp/Saturator.cpp
         Dsp/Saturator.h
+        Dsp/VoiceBody.cpp
+        Dsp/VoiceBody.h
         Level.cpp
         Level.h
         NoteLeveler.cpp
