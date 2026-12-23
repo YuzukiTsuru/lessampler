@@ -32,8 +32,8 @@ namespace lessampler {
         // A CV sample starts with its consonant: unsteady, unlike the end of a
         // nasal or vowel, and only louder from there.
         constexpr double kUnsteadyHead = 3.9811;// 6 dB, as power
-        constexpr double kRisingHead = 0.3981;// -8 dB
-        constexpr double kRisingDip = 0.5;    // -3 dB, as power
+        constexpr double kRisingHead = 0.3981;  // -8 dB
+        constexpr double kRisingDip = 0.5;      // -3 dB, as power
         constexpr double kOpeningSeconds = 0.005;
         constexpr double kSilentOpening = 0.5012;// -6 dB
         // The previous vowel fills about this much of the fixed part.
