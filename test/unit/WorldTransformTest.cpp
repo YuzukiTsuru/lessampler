@@ -1,6 +1,8 @@
 #include "TestSupport.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <vector>
 
 #include "Config/Config.h"
@@ -68,6 +70,24 @@ int main() {
     for (double value: bent_model.f0) {
         CHECK_NEAR(value, 880.0, 1e-9);
     }
+
+    // A lowered voice gets the strong low harmonics and the softer treble of
+    // a low voice; one at its own pitch stays bit-exact, and so do consonants.
+    auto voiced = make_model();
+    voiced.aperiodicity.assign(200, 513, 0.01);
+    auto low = params;
+    low.target_f0 = 220.0;
+    const auto lowered = TransformWorld(voiced, low);
+    const auto ratio_db = [](const WorldModel &result, std::size_t bin) {
+        return 10.0 * std::log10(result.spectrogram[50][bin] / 0.1);
+    };
+    CHECK(ratio_db(lowered, 5) > 8.0);
+    CHECK_NEAR(ratio_db(lowered, 16), 0.0, 0.5);
+    CHECK(ratio_db(lowered, 140) < -3.0);
+    CHECK(TransformWorld(voiced, params).spectrogram[50][5] == 0.1);
+    auto hissing = make_model();
+    hissing.aperiodicity.assign(200, 513, 0.999);
+    CHECK_NEAR(ratio_db(TransformWorld(hissing, low), 140), 0.0, 2.1);
 
     auto short_bend = params;
     short_bend.pitch_bend.assign(2, 0);
