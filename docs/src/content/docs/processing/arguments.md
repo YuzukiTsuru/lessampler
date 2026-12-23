@@ -118,6 +118,8 @@ flowchart TD
     G --> H["closest folder pitch"]
 ```
 
+A song without any VCV lyric gets its transitions from the previous vowel (`か` after `な` becomes `a か`) when the voicebank has them. `-`, `ー` and `+` hold the previous vowel, `づ`/`ず`, `ぢ`/`じ` and `を`/`お` stand in for each other, and a pitch tag the voicebank does not know is dropped (`a かA3` to `a か`).
+
 A leading `?` disables `prefix.map` for that note. When two candidates survive, the closest pitch folder to the note wins; entries without a pitch tag are considered last.
 
 ## From UST to argv

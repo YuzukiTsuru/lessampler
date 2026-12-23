@@ -8,7 +8,7 @@ import tempfile
 import wave
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .breath import (
@@ -24,6 +24,7 @@ from .breath import (
     surrounding_lyric,
 )
 from .expression import load_expression
+from .lyrics import fit_lyric, is_plain_song
 from .oto import OtoEntry, parse_oto, parse_prefix_map, probe_wav, select_entry
 from .pitch import SongPitch, pitchbend_string
 from .placement import MIN_VOWEL_MS, NoteTiming, PlacedNote, is_adjacent, note_timing, place_note, resolve_overlaps
@@ -90,10 +91,15 @@ def place_notes(
     unknown: list[TimedNote] = []
     rates: dict[Path, int] = {}
     previous: TimedNote | None = None
+    aliases = {name for entry in bank.entries for name in (entry.alias, entry.base)}
+    plain_song = is_plain_song(fields.get("Lyric", "") for fields in notes)
     for note in timed_notes(notes, tempo):
         attached = previous is not None and note.start_ms - previous.end_ms <= ADJACENT_MS
         if attached and breath_alias(note.lyric) is not None:
             note = follow_voice(note, previous)
+        elif not is_breath_lyric(note.lyric) and not is_silence_lyric(note.lyric):
+            before = previous.lyric if attached and previous is not None else None
+            note = replace(note, lyric=fit_lyric(note.lyric, before, aliases, plain_song))
         entry = select_entry(bank.entries, note.lyric, note.midi, bank.prefix_map)
         # A breath alias of the voicebank ("a R吐") is an ordinary note: it
         # crossfades out of the vowel before it. Other markers become breaths.

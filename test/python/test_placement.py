@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utau-cli"))
 
+from lessampler_host.lyrics import fit_lyric, is_plain_song  # noqa: E402
 from lessampler_host.oto import OtoEntry, parse_oto, select_entry  # noqa: E402
 from lessampler_host.placement import MIN_JOIN_MS, note_timing, place_note, resolve_overlaps  # noqa: E402
 from lessampler_host.plan import PlanNote, format_plan  # noqa: E402
@@ -131,6 +132,27 @@ class TempoTest(unittest.TestCase):
         notes = [{"Length": "480", "Lyric": "a"} for _ in range(4)]
         notes[2]["Tempo"] = "240"
         self.assertEqual([note.start_ms for note in timed_notes(notes, 120.0)], [0.0, 500.0, 1000.0, 1250.0])
+
+
+class LyricsTest(unittest.TestCase):
+    ALIASES = {"- か", "a か", "a あ", "か", "ず"}
+
+    def test_plain_song_takes_transitions(self) -> None:
+        self.assertEqual(fit_lyric("か", None, self.ALIASES, True), "- か")
+        self.assertEqual(fit_lyric("か", "な", self.ALIASES, True), "a か")
+        self.assertEqual(fit_lyric("か", "の", self.ALIASES, True), "か")
+
+    def test_written_transitions_are_kept(self) -> None:
+        self.assertFalse(is_plain_song(["- か", "な"]))
+        self.assertEqual(fit_lyric("か", "な", self.ALIASES, False), "か")
+        self.assertEqual(fit_lyric("o か", "な", self.ALIASES, True), "o か")
+        self.assertEqual(fit_lyric("a かA3", "な", self.ALIASES, False), "a か")
+        self.assertEqual(fit_lyric("a かA3", "な", self.ALIASES | {"a かA3"}, False), "a かA3")
+
+    def test_hold_and_same_sound(self) -> None:
+        self.assertEqual(fit_lyric("-", "a か", self.ALIASES, True), "a あ")
+        self.assertEqual(fit_lyric("-", None, self.ALIASES, True), "-")
+        self.assertEqual(fit_lyric("づ", "つ", self.ALIASES, True), "ず")
 
 
 if __name__ == "__main__":
