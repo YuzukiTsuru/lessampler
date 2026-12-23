@@ -82,14 +82,20 @@ class PlacementTest(unittest.TestCase):
 
 
 class PhraseStartTest(unittest.TestCase):
-    def test_fades_in_over_the_overlap(self) -> None:
-        def attack(overlap: float) -> str:
-            entry = OtoEntry(Path("a.wav"), "a", "a", preutter=100.0, overlap=overlap)
-            placed = place_note(next(timed_notes([{"Length": "480", "Lyric": "a"}], 120.0)), entry)
-            resolve_overlaps([placed])
-            return phrase_start_envelope(placed).split(",")[1]
+    @staticmethod
+    def envelope(overlap: float, **fields: str) -> str:
+        entry = OtoEntry(Path("a.wav"), "a", "a", preutter=100.0, overlap=overlap)
+        placed = place_note(next(timed_notes([{"Length": "480", "Lyric": "a", **fields}], 120.0)), entry)
+        resolve_overlaps([placed])
+        return phrase_start_envelope(placed)
 
-        self.assertEqual([attack(value) for value in (70.0, 0.0, -20.0, 300.0)], ["70", "5", "5", "100"])
+    def test_fades_in_over_the_overlap(self) -> None:
+        attacks = [self.envelope(value).split(",")[1] for value in (70.0, 0.0, -20.0, 300.0)]
+        self.assertEqual(attacks, ["70", "5", "5", "100"])
+
+    def test_only_the_stock_start_is_replaced(self) -> None:
+        self.assertEqual(self.envelope(70.0, Envelope="0,5,44.4,0,90,100,0"), "0,70,44.4,0,90,100,0")
+        self.assertEqual(self.envelope(70.0, Envelope="0,25,44.4,0,90,100,0"), "0,25,44.4,0,90,100,0")
 
 
 class PlanTest(unittest.TestCase):

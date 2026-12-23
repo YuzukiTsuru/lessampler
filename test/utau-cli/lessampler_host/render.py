@@ -123,9 +123,16 @@ def place_notes(
 
 
 def phrase_start_envelope(note: PlacedNote) -> str:
-    """Fade in over the overlap, which may still hold the sound recorded before the sample."""
+    """Fade in over the overlap, which may still hold the sound recorded before the sample.
+
+    UTAU writes its stock 5 ms fade into every tuned note, so only another
+    start counts as a choice of the author.
+    """
+    envelope = note.note.fields.get("Envelope") or DEFAULT_ENVELOPE
+    if not envelope.startswith("0,5,"):
+        return envelope
     attack = max(5.0, min(note.overlap_ms, note.preutterance_ms))
-    return DEFAULT_ENVELOPE.replace("0,5,", f"0,{attack:g},", 1)
+    return envelope.replace("0,5,", f"0,{attack:g},", 1)
 
 
 def worker_count(options: RenderOptions) -> int:
@@ -200,7 +207,7 @@ def render_notes(
                 timing.position_ms,
                 timing.length_ms,
                 timing.skip_ms,
-                note.note.fields.get("Envelope") or (DEFAULT_ENVELOPE if connected else phrase_start_envelope(note)),
+                (note.note.fields.get("Envelope") or DEFAULT_ENVELOPE) if connected else phrase_start_envelope(note),
                 connected=connected,
                 pitch=note.note.midi,
             )
