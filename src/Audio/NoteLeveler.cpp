@@ -29,6 +29,11 @@ namespace lessampler {
         constexpr double kMaximumChange = 3.9811;// 12 dB
         constexpr double kMinimumPartMs = 40.0;
         constexpr double kQuietestHead = 0.1778;// -15 dB
+        // A CV sample starts with its consonant: unsteady, unlike the end of a
+        // nasal or vowel, and only louder from there.
+        constexpr double kUnsteadyHead = 3.9811;// 6 dB, as power
+        constexpr double kRisingHead = 0.3981;// -8 dB
+        constexpr double kRisingDip = 0.5;    // -3 dB, as power
         constexpr double kOpeningSeconds = 0.005;
         constexpr double kSilentOpening = 0.5012;// -6 dB
         // The previous vowel fills about this much of the fixed part.
@@ -213,16 +218,6 @@ namespace lessampler {
         const auto toward_target = [&](double measured) {
             return std::clamp(kTargetLevel / measured, reference / kMaximumChange, reference * kMaximumChange);
         };
-        // A far quieter head that rises out of silence is the lead-in of a note
-        // after a rest. The end of a nasal or vowel is there from the start.
-        const double loudness_head = voiced_head ? SustainedLevel(head, sample_rate) : 0.0;
-        const auto opening = head.first(std::min(head.size(), static_cast<std::size_t>(kOpeningSeconds * sample_rate)));
-        const bool lead_in = voiced && loudness_head < kQuietestHead * level &&
-                             RootMeanSquare(opening) < kSilentOpening * RootMeanSquare(head);
-        const double head_level = lead_in ? 0.0 : loudness_head;
-        const double head_gain = head_level > 0.0 ? toward_target(head_level) : toward_target(level);
-        // A breath after a vowel keeps its recorded distance to that vowel.
-        const double sustain_gain = voiced ? toward_target(level) : head_gain;
 
         // Loudness and hiss per frame, from 10 ms windows.
         const auto hop = std::max<std::size_t>(1, static_cast<std::size_t>(kFrameSeconds * sample_rate));
@@ -240,6 +235,23 @@ namespace lessampler {
         }
         power = smooth(power, 1);
         hiss = smooth(hiss, 1);
+
+        // A far quieter head that rises out of silence is the lead-in of a note
+        // after a rest. The end of a nasal or vowel is there from the start.
+        const double loudness_head = voiced_head ? SustainedLevel(head, sample_rate) : 0.0;
+        const auto opening = head.first(std::min(head.size(), static_cast<std::size_t>(kOpeningSeconds * sample_rate)));
+        const bool lead_in = voiced && loudness_head < kQuietestHead * level &&
+                             RootMeanSquare(opening) < kSilentOpening * RootMeanSquare(head);
+        const auto head_power = std::span<const double>(power).first(head.size() / hop);
+        const auto after_head = std::span<const double>(power).subspan(head.size() / hop, (start - head.size()) / hop);
+        const bool rises = voiced && voiced_head && loudness_head < kRisingHead * level && !after_head.empty() &&
+                           std::ranges::max(head_power) > kUnsteadyHead * std::ranges::min(head_power) &&
+                           std::ranges::min(after_head) > kRisingDip * loudness_head * loudness_head;
+        const double head_level = lead_in || rises ? 0.0 : loudness_head;
+        const double head_gain = head_level > 0.0 ? toward_target(head_level) : toward_target(level);
+        // A breath after a vowel keeps its recorded distance to that vowel.
+        const double sustain_gain = voiced ? toward_target(level) : head_gain;
+
         const auto slow_power = smooth(power, static_cast<std::size_t>(0.5 * kEvenSeconds / kFrameSeconds));
 
         const auto start_frame = start / hop;
