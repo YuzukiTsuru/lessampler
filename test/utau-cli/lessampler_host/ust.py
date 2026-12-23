@@ -96,7 +96,11 @@ def parse_ust(path: Path) -> tuple[float, str, list[dict[str, str]]]:
 
 
 def timed_notes(notes: list[dict[str, str]], tempo: float) -> Iterator[TimedNote]:
-    """Yield every note that has a length, a lyric, and a valid pitch."""
+    """Yield every note that has a length, a lyric, and a valid pitch.
+
+    A Tempo field changes the tempo from its note on.
+    """
+    base_ms = 0.0
     tick = 0
     for index, fields in enumerate(notes):
         try:
@@ -105,7 +109,12 @@ def timed_notes(notes: list[dict[str, str]], tempo: float) -> Iterator[TimedNote
             continue
         if length <= 0:
             continue
-        start_ms = tick * 60_000.0 / (tempo * TICKS_PER_QUARTER)
+        changed = parse_float(fields.get("Tempo", ""), tempo)
+        if changed > 0.0 and changed != tempo:
+            base_ms += tick * 60_000.0 / (tempo * TICKS_PER_QUARTER)
+            tick = 0
+            tempo = changed
+        start_ms = base_ms + tick * 60_000.0 / (tempo * TICKS_PER_QUARTER)
         tick += length
         lyric = fields.get("Lyric", "").strip()
         if not lyric or lyric.upper() == "R":

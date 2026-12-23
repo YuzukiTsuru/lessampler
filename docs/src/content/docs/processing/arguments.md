@@ -81,7 +81,7 @@ The parser throws when the offset and last-unused section exceed the sample, whe
 
 | Field | Use |
 | --- | --- |
-| `Tempo` | BPM; default 120 |
+| `Tempo` | BPM; default 120. On a note it changes the tempo from that note on |
 | `Length` | note length in ticks; 480 ticks per quarter |
 | `Lyric` | `R` is a rest; `x` is silence unless the voicebank has that alias; `息`, `吸`, `吐`, `・`, `breath`, and `R息`/`R吐` alias lyrics are breath markers handled by the host |
 | `NoteNum` | MIDI note number |

@@ -111,5 +111,12 @@ class OtoTest(unittest.TestCase):
         self.assertIsNone(select_entry(entries, "ka", 60, {}))
 
 
+class TempoTest(unittest.TestCase):
+    def test_tempo_changes_from_its_note_on(self) -> None:
+        notes = [{"Length": "480", "Lyric": "a"} for _ in range(4)]
+        notes[2]["Tempo"] = "240"
+        self.assertEqual([note.start_ms for note in timed_notes(notes, 120.0)], [0.0, 500.0, 1000.0, 1250.0])
+
+
 if __name__ == "__main__":
     unittest.main()
