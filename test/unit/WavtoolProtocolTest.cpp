@@ -82,6 +82,39 @@ int main() {
     }
     const auto plan = WavtoolPlan::Parse(plan_path);
     CHECK_EQ(plan.master, "warm");
+    CHECK_EQ(plan.dynamics, 0.0);
+    CHECK(!plan.notes.front().pitch.has_value());
+
+    {
+        std::ofstream stream(plan_path);
+        stream << "output = \"out.wav\"\n"
+                  "dynamics = 0.5\n"
+                  "[[notes]]\n"
+                  "input = \"in.wav\"\n"
+                  "pitch = 64\n"
+                  "position_ms = 0.0\n"
+                  "length_ms = 10.0\n";
+    }
+    CHECK_EQ(WavtoolPlan::Parse(plan_path).dynamics, 0.5);
+    CHECK(WavtoolPlan::Parse(plan_path).notes.front().pitch == 64.0);
+
+    {
+        std::ofstream stream(plan_path);
+        stream << "output = \"out.wav\"\n"
+                  "dynamics = 1.5\n"
+                  "[[notes]]\n"
+                  "input = \"in.wav\"\n"
+                  "pitch = 64\n"
+                  "position_ms = 0.0\n"
+                  "length_ms = 10.0\n";
+    }
+    rejected = false;
+    try {
+        (void) WavtoolPlan::Parse(plan_path);
+    } catch (const parameter_error &) {
+        rejected = true;
+    }
+    CHECK(rejected);
 
     {
         std::ofstream stream(plan_path);

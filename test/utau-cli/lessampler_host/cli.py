@@ -24,6 +24,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--join", choices=["smooth", "classic"], default="smooth",
                         help="smooth crossfades, phase-aligns and level-matches touching notes; "
                              "classic mixes the UST envelopes only (default: smooth)")
+    parser.add_argument("--dynamics", type=float, default=1.0,
+                        help="phrase dynamics from 0 (off) to 1: louder high notes, phrase arches, "
+                             "swells on long notes (default: 1)")
     parser.add_argument("--expression", type=Path, default=None,
                         help="optional expression.toml for automatic breath/vibrato/portamento")
     parser.add_argument("--auto-breath", dest="auto_breath", action="store_true", default=None,

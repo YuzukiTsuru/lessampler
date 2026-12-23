@@ -24,6 +24,10 @@ add_executable(JoinPlannerTest unit/JoinPlannerTest.cpp)
 target_link_libraries(JoinPlannerTest PRIVATE Assembly HostWavtool)
 lessampler_add_test(JoinPlannerTest unit)
 
+add_executable(PhraseDynamicsTest unit/PhraseDynamicsTest.cpp)
+target_link_libraries(PhraseDynamicsTest PRIVATE Assembly)
+lessampler_add_test(PhraseDynamicsTest unit)
+
 add_executable(PitchBendTest unit/PitchBendTest.cpp)
 target_link_libraries(PitchBendTest PRIVATE HostResampler)
 lessampler_add_test(PitchBendTest unit)

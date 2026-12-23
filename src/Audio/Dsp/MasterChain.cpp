@@ -42,10 +42,11 @@ namespace lessampler {
                 options.presence_hz = 3000.0;
                 options.presence_db = 1.0;
                 options.compressor_threshold_db = -18.0;
-                options.compressor_ratio = 2.0;
+                // The notes are already level; more would undo the phrase dynamics.
+                options.compressor_ratio = 1.3;
                 options.compressor_attack_ms = 10.0;
                 options.compressor_release_ms = 120.0;
-                options.compressor_makeup_db = 3.0;
+                options.compressor_makeup_db = 1.0;
                 options.saturation = 0.10;
                 options.target_rms_db = -18.0;
                 options.ceiling_db = -1.0;

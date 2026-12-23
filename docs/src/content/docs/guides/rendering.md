@@ -90,5 +90,5 @@ Body is measured, not fixed. The chain compares the energy from 1 to 5 kHz with 
 - A fixed/consonant region longer than the wavtool segment is capped to keep at least 30 ms of vowel; the host prints a warning for each capped note.
 - Smooth joins cover adjacent notes of the UST host. The classic 15-argument protocol sees one note at a time and keeps the plain envelope overlap.
 - With `--feature`, a large downward leap can still dip at the join.
-- Note leveling brings every vowel to a common loudness, so dynamics come from UST `Intensity` and envelopes, not from the voicebank.
+- Note leveling brings every vowel to a common loudness, so dynamics come from [phrase dynamics](expression.md#phrase-dynamics), UST `Intensity` and envelopes, not from the voicebank.
 - Whole-song inference holds the full timeline in memory; very long songs need chunking and crossfading.

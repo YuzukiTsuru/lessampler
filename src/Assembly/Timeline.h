@@ -12,6 +12,7 @@
 #define LESSAMPLER_ASSEMBLY_TIMELINE_H
 
 #include <filesystem>
+#include <optional>
 
 #include "Assembly/Envelope.h"
 
@@ -30,6 +31,8 @@ namespace lessampler {
         Envelope envelope;
         // Sung directly after the previous note in the list, without a rest.
         bool connected = false;
+        // MIDI number of a sung note; a breath has none.
+        std::optional<double> pitch;
     };
 
 }// namespace lessampler

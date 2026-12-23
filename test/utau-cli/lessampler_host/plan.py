@@ -18,13 +18,16 @@ class PlanNote:
     envelope: str = DEFAULT_ENVELOPE
     # Sung directly after the previous note, so the wavtool may join them.
     connected: bool = False
+    # MIDI number of a sung note, for the phrase dynamics.
+    pitch: int | None = None
 
 
 def toml_quote(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def format_plan(notes: list[PlanNote], output: Path, sample_rate: int, master: str, join: str = "classic") -> str:
+def format_plan(notes: list[PlanNote], output: Path, sample_rate: int, master: str, join: str = "classic",
+                dynamics: float = 0.0) -> str:
     lines = [
         f"output = {toml_quote(str(output))}",
         f"sample_rate = {sample_rate}",
@@ -32,6 +35,7 @@ def format_plan(notes: list[PlanNote], output: Path, sample_rate: int, master: s
         "peak_normalize = 0.99",
         f"master = {toml_quote(master)}",
         f"join = {toml_quote(join)}",
+        f"dynamics = {dynamics:.3f}",
         "",
     ]
     for note in notes:
@@ -47,5 +51,7 @@ def format_plan(notes: list[PlanNote], output: Path, sample_rate: int, master: s
         )
         if note.connected:
             lines.append("connected = true")
+        if note.pitch is not None:
+            lines.append(f"pitch = {note.pitch}")
         lines.append("")
     return "\n".join(lines)

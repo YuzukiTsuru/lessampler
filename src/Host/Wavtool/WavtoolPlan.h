@@ -28,6 +28,8 @@ namespace lessampler {
         std::string master = "none";
         // join = "smooth": crossfade, align and level-match connected notes.
         bool smooth_joins = false;
+        // Amount of phrase dynamics, 0 to 1. Needs the pitch of the notes.
+        double dynamics = 0.0;
         std::vector<TimelineNote> notes;
 
         [[nodiscard]] static WavtoolPlan Parse(const std::filesystem::path &path);

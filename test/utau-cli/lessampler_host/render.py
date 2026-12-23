@@ -47,6 +47,7 @@ class RenderOptions:
     master: str = "warm"
     # "smooth" crossfades, phase-aligns, and level-matches touching notes.
     join: str = "smooth"
+    dynamics: float = 1.0
     expression: Path | None = None
     auto_breath: bool | None = None
     auto_vibrato: bool | None = None
@@ -190,6 +191,7 @@ def render_notes(
                 note.note.fields.get("Envelope", DEFAULT_ENVELOPE),
                 # A failed note leaves a hole, so nothing joins across it.
                 connected=last_rendered is not None and last_rendered is previous and is_adjacent(last_rendered, note),
+                pitch=note.note.midi,
             )
         )
         last_rendered = note
@@ -275,7 +277,7 @@ def assemble(segments: list[PlanNote], options: RenderOptions, sample_rate: int,
     # --polish masters after the neural pass; keep its input raw so the chain
     # is applied exactly once.
     master = "none" if options.polish else options.master
-    plan.write_text(format_plan(segments, output, sample_rate, master, options.join), encoding="utf-8")
+    plan.write_text(format_plan(segments, output, sample_rate, master, options.join, options.dynamics), encoding="utf-8")
 
     if options.feature:
         result = run_tool([str(options.lessampler), "--feature-plan", str(plan)])

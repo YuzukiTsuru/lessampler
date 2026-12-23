@@ -53,6 +53,19 @@ Morph timing comes from `[style] morph_ms`. Zero means the start color moves lin
 ./build/max-gcc/bin/lessampler in.wav out.wav A4 100 'C100>G60' 0 1000 100 0 100 0 '!120' ""
 ```
 
+## Phrase dynamics
+
+A UST usually gives every note the same intensity, and note leveling evens out the recordings, so a render would have no dynamics at all. `lessampler --plan` and `--feature-plan` therefore shape the loudness of the song (`src/Assembly/PhraseDynamics.cpp`):
+
+- a higher note is louder, 0.4 dB per semitone from the middle pitch of the song and at most 3.5 dB;
+- a phrase longer than 1.5 s starts 1.5 dB below its loudest point and ends 2.5 dB below it;
+- a note longer than 0.4 s swells by 1 dB and then falls to 1.5 dB below its start;
+- louder is also brighter: the voice above about 1.5 kHz moves by another 0.4 dB per dB.
+
+The mean level of the song stays the same. The values lie between the 3 dB per octave of the KTH performance rules and the 8 to 9 dB per octave measured on singers. Explicit UST `Intensity` and envelopes still apply on top.
+
+The plan needs `dynamics` (0 to 1, default 0) and the `pitch` of each sung note as a MIDI number. `render_ust.py` writes both; `--dynamics 0` turns it off. The classic wavtool protocol sees one note at a time and has no phrase dynamics.
+
 ## Automatic vibrato
 
 The host synthesizes vibrato only when all of these are true:

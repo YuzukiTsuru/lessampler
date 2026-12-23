@@ -87,6 +87,13 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(text.count("connected = true"), 1)
         self.assertGreater(text.index("connected"), text.index("b.wav"))
 
+    def test_dynamics_fields(self) -> None:
+        notes = [PlanNote(Path("a.wav"), 0.0, 100.0, pitch=64), PlanNote(Path("breath.wav"), 90.0, 100.0)]
+        text = format_plan(notes, Path("out.wav"), 44100, "none", "smooth", 0.5)
+        self.assertIn("dynamics = 0.500", text)
+        self.assertEqual(text.count("pitch = "), 1)
+        self.assertLess(text.index("pitch = 64"), text.index("breath.wav"))
+
 
 class OtoTest(unittest.TestCase):
     def test_parse_and_select_by_pitch_folder(self) -> None:
