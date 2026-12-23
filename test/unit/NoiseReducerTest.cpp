@@ -63,6 +63,17 @@ int main() {
     const std::vector<double> sustained(noisy.begin() + 26000, noisy.begin() + 62000);
     CHECK(ReduceNoise(sustained, kRate) == sustained);
 
+    // A sample cut tight starts with its consonant, which is not noise.
+    const std::vector<double> tight(noisy.begin() + 22050 - 5292, noisy.begin() + 50000);
+    CHECK(ReduceNoise(tight, kRate) == tight);
+
+    // Neither is a vowel that fades out.
+    auto fading = std::vector<double>(clean.begin() + 26000, clean.begin() + 66000);
+    for (std::size_t i = 0; i < fading.size(); ++i) {
+        fading[i] *= std::pow(10.0, -1.5 * static_cast<double>(i) / static_cast<double>(fading.size()));
+    }
+    CHECK(ReduceNoise(fading, kRate) == fading);
+
     CHECK(ReduceNoise(std::vector<double>(100, 0.1), kRate).size() == 100);
     return test::finish();
 }

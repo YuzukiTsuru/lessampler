@@ -28,6 +28,11 @@ namespace lessampler {
         constexpr double kNoisySnrDb = 32.0;
         // Below this the quietest frames are most likely voice, not noise.
         constexpr double kMinimumSnrDb = 8.0;
+        // Background noise is steady and lasts. In a sample that is cut tight,
+        // the quietest frames are a consonant or the end of the vowel.
+        constexpr double kMaximumSpreadDb = 6.0;
+        constexpr double kFloorRangeDb = 6.0;
+        constexpr double kMinimumFloorSeconds = 0.3;
         constexpr double kMaximumReductionDb = 20.0;
         constexpr double kQuietFraction = 0.10;
         constexpr std::size_t kMinimumQuietFrames = 6;
@@ -119,9 +124,16 @@ namespace lessampler {
         const std::size_t quiet = std::max(
                 kMinimumQuietFrames, static_cast<std::size_t>(kQuietFraction * static_cast<double>(ranked.size())));
         const double loud = ranked[ranked.size() * 9 / 10].power;
-        const double snr_db = decibels(loud / ranked[quiet / 2].power);
+        const double floor = ranked[quiet / 2].power;
+        const double snr_db = decibels(loud / floor);
         const double strength = std::clamp((kCleanSnrDb - snr_db) / (kCleanSnrDb - kNoisySnrDb), 0.0, 1.0);
         if (strength <= 0.0 || snr_db < kMinimumSnrDb) {
+            return result;
+        }
+        const auto at_floor = std::ranges::count_if(
+                ranked, [&](const Frame &frame) { return decibels(frame.power / floor) <= kFloorRangeDb; });
+        if (decibels(ranked[quiet - 1].power / ranked.front().power) > kMaximumSpreadDb ||
+            static_cast<double>(at_floor) * static_cast<double>(hop) < kMinimumFloorSeconds * sample_rate) {
             return result;
         }
 

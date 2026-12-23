@@ -148,7 +148,7 @@ lessampler renders one note per process; the same binary in wavtool mode perform
 - `BinaryReader` / `BinaryWriter` / `WriteFileAtomically` (`src/Core/BinaryIO.h`) — shared by both cache formats.
 - `NormalizePeak` (`src/Audio/PeakNormalizer.h`) — peak normalization of a sample before analysis.
 - `LevelNote` (`src/Audio/NoteLeveler.h`) — loudness leveling of a rendered note.
-- `ReduceNoise` (`src/Audio/Dsp/NoiseReducer.h`) — log-MMSE noise reduction before WORLD/LLSM analysis; bit-exact for samples more than 40 dB above their noise.
+- `ReduceNoise` (`src/Audio/Dsp/NoiseReducer.h`) — log-MMSE noise reduction before WORLD/LLSM analysis; bit-exact for samples more than 40 dB above their noise and for samples without 0.3 s of steady noise (tight cuts start with their consonant).
 - `RestoreBreathyVoice` (`src/Synthesis/World/BreathyVoice.h`) — raises the aperiodicity between 1 and 3 kHz of breathy frames after D4C, from `PeriodSimilarity` (`src/Pitch/Periodicity.h`). Bump `f0_estimator_version` when it changes.
 - `RepairF0Track` (`src/Pitch/F0Repair.h`) — octave, outlier, gap and hum repair of a sample's F0 before the envelope is fitted; `UnvoiceBreaths` in the same file then drops the voicing of breaths. Bump `f0_estimator_version` in `Config.cpp` when it or `ReduceNoise` changes.
 - `AudioBuffer` / `InterleavedBuffer` (`src/Audio/AudioBuffer.h`) — mono and multi-channel audio.
