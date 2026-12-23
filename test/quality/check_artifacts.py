@@ -282,6 +282,12 @@ def check(render: Path, ust: Path, voicebank: Path) -> tuple[list[dict[str, obje
     rise = np.concatenate([onset[2:] - onset[:-2], [0.0, 0.0]])
     natural_rise = spread(np.concatenate([natural[2:] - natural[:-2], [0.0, 0.0]]), True)
     pops = (rise > POP_DB[0]) & (rise - natural_rise > POP_DB[1]) & (np.roll(onset, -2) > -22.0)
+    # Below about 170 Hz the short windows see single pulses of the voice. They
+    # are no onsets when the voice is just as loud before and after.
+    before = np.concatenate([np.full(4, FLOOR_DB), level[:-4, 0]])
+    after = np.concatenate([level[4:, 0], np.full(4, FLOOR_DB)])
+    low_lags = actual.correlation[:, int(rate / 170.0) :].max(axis=1)
+    pops &= ~((low_lags > 0.7) & (np.abs(after - before) < 6.0))
     report("pop", pops, rise, "dB in 10 ms", 0.0)
 
     heard = level[:, 0] > AUDIBLE_DB - 3.0
