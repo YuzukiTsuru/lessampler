@@ -11,9 +11,11 @@
 #include "Assembly/JoinPlanner.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <numeric>
 
 namespace lessampler {
 
@@ -60,6 +62,60 @@ namespace lessampler {
             return energy > 0.0 ? cross / energy : 0.0;
         }
 
+        // Correlates one window with many windows of another signal. The energy of
+        // every window comes from a running sum, so a score costs one dot product.
+        class WindowSearch {
+        public:
+            // The windows of b may start anywhere from first to last.
+            WindowSearch(std::span<const double> a, std::int64_t a_start, std::span<const double> b,
+                         std::int64_t first, std::int64_t last, std::int64_t length)
+                : first_(first), window_(copy(a, a_start, length)), region_(copy(b, first, last - first + length)),
+                  energy_(region_.size() + 1, 0.0) {
+                for (std::size_t i = 0; i < region_.size(); ++i) {
+                    energy_[i + 1] = energy_[i] + region_[i] * region_[i];
+                }
+                window_energy_ = dot(window_.data(), window_.data(), window_.size());
+            }
+
+            [[nodiscard]] double Score(std::int64_t b_start) const {
+                const auto offset = static_cast<std::size_t>(b_start - first_);
+                const double region_energy = energy_[offset + window_.size()] - energy_[offset];
+                const double energy = std::sqrt(window_energy_ * std::max(0.0, region_energy));
+                return energy > 0.0 ? dot(window_.data(), region_.data() + offset, window_.size()) / energy : 0.0;
+            }
+
+        private:
+            static std::vector<double> copy(std::span<const double> samples, std::int64_t start, std::int64_t length) {
+                std::vector<double> result(static_cast<std::size_t>(length));
+                for (std::int64_t i = 0; i < length; ++i) {
+                    result[static_cast<std::size_t>(i)] = at(samples, start + i);
+                }
+                return result;
+            }
+
+            // Separate sums let the compiler use vector instructions.
+            static double dot(const double *a, const double *b, std::size_t length) {
+                std::array<double, 8> sums{};
+                std::size_t i = 0;
+                for (; i + sums.size() <= length; i += sums.size()) {
+                    for (std::size_t lane = 0; lane < sums.size(); ++lane) {
+                        sums[lane] += a[i + lane] * b[i + lane];
+                    }
+                }
+                double sum = std::accumulate(sums.begin(), sums.end(), 0.0);
+                for (; i < length; ++i) {
+                    sum += a[i] * b[i];
+                }
+                return sum;
+            }
+
+            std::int64_t first_;
+            std::vector<double> window_;
+            std::vector<double> region_;
+            std::vector<double> energy_;
+            double window_energy_ = 0.0;
+        };
+
         // Pitch period in samples around center, or 0 when it is not voiced.
         std::int64_t pitch_period(std::span<const double> samples, std::int64_t center, int sample_rate) {
             const auto window = static_cast<std::int64_t>(kPitchWindowMs * 0.001 * sample_rate);
@@ -77,8 +133,9 @@ namespace lessampler {
 
             std::vector<double> scores(static_cast<std::size_t>(longest + 1), 0.0);
             double best = 0.0;
+            const WindowSearch search(samples, start, samples, start + shortest, start + longest, window);
             for (std::int64_t lag = shortest; lag <= longest; ++lag) {
-                const double score = correlation(samples, start, samples, start + lag, window);
+                const double score = search.Score(start + lag);
                 scores[static_cast<std::size_t>(lag)] = score;
                 best = std::max(best, score);
             }
@@ -141,11 +198,12 @@ namespace lessampler {
         if (voiced) {
             const auto window = std::max(overlap, 2 * outgoing_period);
             const auto limit = std::min(outgoing_period, incoming_period) / 2;
-            double best = correlation(outgoing.samples, outgoing_start, incoming.samples, incoming_start, window);
+            const WindowSearch search(outgoing.samples, outgoing_start, incoming.samples, incoming_start - limit,
+                                      incoming_start + limit, window);
+            double best = search.Score(incoming_start);
             for (std::int64_t distance = 1; distance <= limit; ++distance) {
                 for (const auto shift: {-distance, distance}) {
-                    const double score = correlation(outgoing.samples, outgoing_start, incoming.samples,
-                                                     incoming_start - shift, window);
+                    const double score = search.Score(incoming_start - shift);
                     if (score > best) {
                         best = score;
                         join.shift = shift;

@@ -225,6 +225,16 @@ if (Python3_Interpreter_FOUND)
             TIMEOUT 60
     )
 
+    if (NOT WIN32)
+        add_test(NAME LessutauTest
+                COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/python/test_lessutau.py")
+        set_tests_properties(LessutauTest PROPERTIES
+                WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+                LABELS "unit"
+                TIMEOUT 120
+        )
+    endif ()
+
     add_test(NAME PlacementTest
             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/test/python/test_placement.py")
     set_tests_properties(PlacementTest PROPERTIES

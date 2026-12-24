@@ -132,6 +132,20 @@ Use it on a `--master none` render; a preset that changes the tone makes low hum
 
 A `level` fault also allows for how quiet the recording itself is there, with 6 dB for the nasal `ん`, and a soft unvoiced breath in a rest is not reported.
 
+## Sounds a neural polish lost
+
+`test/quality/check_polish.py` compares a polished song with the mix it was made from (`<output>-mix.wav` of `render_ust.py --polish`) and lists the notes that lost a consonant or turned from voice into noise:
+
+```bash
+python test/quality/check_polish.py --ust song.ust --voicebank path/to/bank out-mix.wav out.wav
+```
+
+It needs numpy too, and exits with 1 when a note is hit.
+
+## Editing and comparing in the browser
+
+`test/lessutau` is a small piano-roll editor for these tests. It edits notes, pitch curves and parameters of a UST, renders the song or a selected range, switches between the WORLD render and the polishes while they play, and shows the results of both checks on the notes. See `test/lessutau/README.md`.
+
 ## Marking faults by ear
 
 `test/quality/review/server.py` shows renders in the browser, with their lyrics and the faults found above, and lets you mark more:

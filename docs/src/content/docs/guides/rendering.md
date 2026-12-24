@@ -3,7 +3,7 @@ title: "Rendering a UST"
 description: "The wavtool mode, the UST host, placement and envelopes."
 ---
 
-`test/utau-cli/render_ust.py` is a small UTAU host for testing the binary with whole songs, similar to utau-cli; the code is the `test/utau-cli/lessampler_host` package. It reads a `.ust`, selects the closest `oto.ini` entry for each note, invokes `lessampler` once per note (`--jobs` in parallel), and assembles the buffers with the same binary in wavtool mode.
+`test/utau-cli/render_ust.py` is a small UTAU host for testing the binary with whole songs, similar to utau-cli; the code is the `test/utau-cli/lessampler_host` package. It reads a `.ust`, selects the closest `oto.ini` entry for each note, invokes `lessampler` once per note (`--jobs` in parallel; `--cache <folder>` keeps rendered notes, so an edited song renders only its changes), and assembles the buffers with the same binary in wavtool mode.
 
 ## Wavtool mode
 
