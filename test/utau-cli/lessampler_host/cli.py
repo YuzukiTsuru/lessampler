@@ -39,6 +39,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="keep the legacy first-note pitch fallback")
     parser.add_argument("--jobs", type=int, default=None,
                         help="resampler processes to run at once (default: every CPU)")
+    parser.add_argument("--cache", type=Path, default=None,
+                        help="folder that keeps rendered notes, so an edited song renders only its changes")
+    parser.add_argument("--progress", action="store_true", help="print the number of rendered notes")
     return parser
 
 

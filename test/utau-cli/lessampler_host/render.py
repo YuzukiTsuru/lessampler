@@ -1,10 +1,13 @@
 """Render a UST: one resampler call per note, then one assembly call."""
 from __future__ import annotations
 
+import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import wave
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -53,6 +56,10 @@ class RenderOptions:
     auto_portamento: bool | None = None
     # Resampler processes to run at once; None uses every CPU.
     jobs: int | None = None
+    # Folder that keeps rendered notes, so an edited song renders only its changes.
+    cache: Path | None = None
+    # Print "progress <done> <total>" while the notes render.
+    progress: bool = False
 
 
 @dataclass
@@ -69,6 +76,40 @@ def failure(result: subprocess.CompletedProcess[str]) -> str:
 
 def run_tool(command: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, capture_output=True, text=True)
+
+
+def file_stamp(path: Path) -> str:
+    try:
+        status = path.stat()
+    except OSError:
+        return "missing"
+    return f"{status.st_size}:{status.st_mtime_ns}"
+
+
+def note_key(command: list[str]) -> str:
+    """Name everything a rendered note depends on: engine, settings, sample and arguments."""
+    engine, sample = Path(command[0]), Path(command[1])
+    files = (engine, engine.with_name("lessampler.less"), sample, sample.with_name("lessvoice.less"))
+    parts = [command[0], command[1], *command[3:], *map(file_stamp, files)]
+    return hashlib.sha256("\0".join(parts).encode()).hexdigest()
+
+
+def render_note(command: list[str], cache: Path | None) -> subprocess.CompletedProcess[str]:
+    if cache is None:
+        return run_tool(command)
+    output = Path(command[2])
+    kept = cache / f"{note_key(command)}.wav"
+    if kept.is_file():
+        shutil.copyfile(kept, output)
+        return subprocess.CompletedProcess(command, 0, "", "")
+    result = run_tool(command)
+    # The first run writes lessampler.less, so name the note after it.
+    kept = cache / f"{note_key(command)}.wav"
+    if result.returncode == 0 and output.is_file():
+        temporary = kept.with_name(f"{kept.stem}-{output.parent.name}-{output.stem}.tmp")
+        shutil.copyfile(output, temporary)
+        temporary.replace(kept)
+    return result
 
 
 def load_options_expression(options: RenderOptions) -> Expression:
@@ -187,9 +228,22 @@ def render_notes(
             ]
         )
 
+    if options.cache is not None:
+        options.cache.mkdir(parents=True, exist_ok=True)
+    results: dict[int, subprocess.CompletedProcess[str]] = {}
+    lock = threading.Lock()
+
+    def render_sample(indices: list[int]) -> None:
+        for i in indices:
+            result = render_note(commands[i], options.cache)
+            with lock:
+                results[i] = result
+                if options.progress:
+                    print(f"progress {len(results)} {len(commands)}", flush=True)
+
     with ThreadPoolExecutor(worker_count(options)) as executor:
-        batches = executor.map(lambda indices: [(i, run_tool(commands[i])) for i in indices], by_sample.values())
-        results = dict(item for batch in batches for item in batch)
+        # list() raises what a worker raised.
+        list(executor.map(render_sample, by_sample.values()))
 
     segments: list[PlanNote] = []
     last_rendered: PlacedNote | None = None
