@@ -142,6 +142,10 @@ python test/quality/check_polish.py --ust song.ust --voicebank path/to/bank out-
 
 It needs numpy too, and exits with 1 when a note is hit.
 
+## Editing and comparing in the browser
+
+`test/lessutau` is a small piano-roll editor for these tests. It edits notes, pitch curves and parameters of a UST, renders the song or a selected range, switches between the WORLD render and the polishes while they play, and shows the results of both checks on the notes. See `test/lessutau/README.md`.
+
 ## Marking faults by ear
 
 `test/quality/review/server.py` shows renders in the browser, with their lyrics and the faults found above, and lets you mark more:
